@@ -69,7 +69,7 @@ enum class ClubPermission(val key: String, val label: String) {
     ADD_EXPENSE("addExpense", "ব্যয় / মানবিক সহায়তা যোগ করা"),
     APPROVE_EXPENSE("approveExpense", "ব্যয় অনুমোদন / বাতিল করা"),
     EDIT_RECORDS("editRecords", "রেকর্ড সম্পাদনা করা"),
-    DELETE_RECORDS("deleteRecords", "অপেক্ষমাণ রেকর্ড মুছে ফেলা"),
+    DELETE_RECORDS("deleteRecords", "সদস্য ও অপেক্ষমাণ রেকর্ড মুছে ফেলা"),
     MANAGE_MEMBERS("manageMembers", "সদস্য যোগ ও সম্পাদনা"),
     VIEW_REPORTS("viewReports", "রিপোর্ট দেখা"),
     EXPORT_REPORTS("exportReports", "রিপোর্ট এক্সপোর্ট ও প্রিন্ট"),

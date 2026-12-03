@@ -34,13 +34,12 @@ import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Rule
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,16 +63,8 @@ import com.example.data.ExportManager
 import com.example.data.ThemeMode
 import com.example.model.ClubPermission
 import com.example.model.ClubRole
-import com.example.model.ClubUser
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.SearchFieldBar
-import com.example.ui.components.StatusPill
-import com.example.ui.theme.Emerald100
-import com.example.ui.theme.Emerald700
-import com.example.ui.theme.RoseContainer
-import com.example.ui.theme.RoseError
-import com.example.ui.theme.RoyalBlue100
-import com.example.ui.theme.RoyalBlue900
 import com.example.ui.viewmodel.ClubDashboardState
 import com.example.ui.viewmodel.ClubViewModel
 
@@ -84,6 +75,7 @@ fun AdminScreen(
     viewModel: ClubViewModel,
     currentThemeMode: ThemeMode,
     onChangeThemeMode: (ThemeMode) -> Unit,
+    onNavigateToPermissions: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -92,7 +84,6 @@ fun AdminScreen(
     val canManageSettings = user.hasPermission(ClubPermission.MANAGE_SETTINGS) || user.roleEnum().isAdmin
     val isSuperAdmin = user.roleEnum() == ClubRole.SUPER_ADMIN
 
-    var editingUser by remember { mutableStateOf<ClubUser?>(null) }
     var showRulesDialog by remember { mutableStateOf(false) }
     var auditQuery by remember { mutableStateOf("") }
 
@@ -122,6 +113,36 @@ fun AdminScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (canManageUsers) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("সুপার অ্যাডমিন পারমিশন ও রোল পরিচালনা", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            "কোন ব্যবহারকারী বা অর্থ সম্পাদক আয়-ব্যয়, অনুমোদন, সদস্য যোগ বা ডিলিটের অ্যাক্সেস পাবেন তা আলাদা পেইজ থেকে নির্ধারণ করুন (মোট ${state.allUsers.size} জন)।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = onNavigateToPermissions,
+                            modifier = Modifier.testTag("open_permissions_page_button")
+                        ) {
+                            Icon(Icons.Rounded.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("পারমিশন পেইজ খুলুন")
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Appearance & Access Link Card
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -327,41 +348,7 @@ fun AdminScreen(
             }
         }
 
-        // 3. User Accounts & Roles Matrix
-        if (canManageUsers) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.ManageAccounts, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("ব্যবহারকারী ও অনুমতি তালিকা (${state.allUsers.size})", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            items(state.allUsers, key = { it.uid }) { u ->
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(u.displayName, style = MaterialTheme.typography.titleSmall)
-                            Text(u.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusPill(u.roleEnum().label, RoyalBlue100, RoyalBlue900)
-                                StatusPill(
-                                    label = if (u.active) "সক্রিয় (${u.permissions.size}টি অনুমতি)" else "স্থগিত",
-                                    containerColor = if (u.active) Emerald100 else RoseContainer,
-                                    contentColor = if (u.active) Emerald700 else RoseError
-                                )
-                            }
-                        }
-                        OutlinedButton(onClick = { editingUser = u }) { Text("সম্পাদনা") }
-                    }
-                }
-            }
-        }
+        // 3. Audit Log Viewer follows below
 
         // 4. Immutable Audit Log Viewer
         item {
@@ -393,17 +380,6 @@ fun AdminScreen(
         }
     }
 
-    editingUser?.let { target ->
-        EditUserPermissionsDialog(
-            target = target,
-            onDismiss = { editingUser = null },
-            onSave = { role, perms, active ->
-                viewModel.updateUserRoleAndPermissions(target, role, perms, active)
-                editingUser = null
-            }
-        )
-    }
-
     if (showRulesDialog) {
         EditClubRulesDialog(
             state = state,
@@ -414,70 +390,6 @@ fun AdminScreen(
             }
         )
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EditUserPermissionsDialog(
-    target: ClubUser,
-    onDismiss: () -> Unit,
-    onSave: (ClubRole, List<String>, Boolean) -> Unit
-) {
-    var role by remember(target) { mutableStateOf(target.roleEnum()) }
-    var active by remember(target) { mutableStateOf(target.active) }
-    var selectedPerms by remember(target) { mutableStateOf(target.permissions.toSet()) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("অনুমতি পরিচালনা: ${target.displayName}") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("অ্যাকাউন্ট সক্রিয়", style = MaterialTheme.typography.titleSmall)
-                    Switch(checked = active, onCheckedChange = { active = it })
-                }
-                Text("পদবি (ট্যাপ করলে ডিফল্ট অনুমতি সেট হবে)", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ClubRole.entries.forEach { r ->
-                        FilterChip(
-                            selected = role == r,
-                            onClick = {
-                                role = r
-                                selectedPerms = r.defaultPermissions().toSet()
-                            },
-                            label = { Text(r.label) }
-                        )
-                    }
-                }
-                HorizontalDivider()
-                Text("কাস্টম অনুমতিসমূহ", style = MaterialTheme.typography.labelMedium)
-                ClubPermission.entries.forEach { p ->
-                    val checked = p.key in selectedPerms
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { isChecked ->
-                                selectedPerms = if (isChecked) selectedPerms + p.key else selectedPerms - p.key
-                            }
-                        )
-                        Text(p.label, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(role, selectedPerms.toList(), active) }) { Text("অনুমতি সংরক্ষণ") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
-    )
 }
 
 @Composable

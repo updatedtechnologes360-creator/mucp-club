@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -73,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ThemeMode
+import com.example.model.ClubPermission
+import com.example.model.ClubRole
 import com.example.ui.auth.MemberRegistrationScreen
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.DashboardScreen
@@ -81,6 +84,7 @@ import com.example.ui.screens.FinanceScreen
 import com.example.ui.screens.HumanitarianScreen
 import com.example.ui.screens.MeetingsScreen
 import com.example.ui.screens.MembersScreen
+import com.example.ui.screens.PermissionsScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.viewmodel.ClubViewModel
 import com.example.ui.viewmodel.UiState
@@ -96,6 +100,7 @@ enum class MucpDestination(
     HUMANITARIAN("সহায়তা", Icons.Rounded.VolunteerActivism, "nav_humanitarian"),
     MEETINGS("মিটিং", Icons.Rounded.Event, "nav_meetings"),
     REPORTS("রিপোর্ট", Icons.Rounded.Assessment, "nav_reports"),
+    PERMISSIONS("পারমিশন", Icons.Rounded.VerifiedUser, "nav_permissions"),
     ADMIN("অ্যাডমিন", Icons.Rounded.AdminPanelSettings, "nav_admin")
 }
 
@@ -125,6 +130,11 @@ fun MucpAuthenticatedRoot(
     var skippedRegistration by remember { mutableStateOf(false) }
 
     val activeSuccessState = (uiState as? UiState.Success)?.data
+    val canManageUsers = activeSuccessState?.currentUser?.let {
+        it.roleEnum() == ClubRole.SUPER_ADMIN ||
+            it.roleEnum().isAdmin ||
+            it.hasPermission(ClubPermission.MANAGE_USERS)
+    } == true
     val requiresRegistrationOnboarding = activeSuccessState != null &&
         activeSuccessState.needsMemberRegistration &&
         !(skippedRegistration && (activeSuccessState.currentUser.roleEnum().isOfficer || activeSuccessState.currentUser.roleEnum().isAdmin))
@@ -221,6 +231,7 @@ fun MucpAuthenticatedRoot(
                     val isMoreActive = currentDest in listOf(
                         MucpDestination.MEETINGS,
                         MucpDestination.REPORTS,
+                        MucpDestination.PERMISSIONS,
                         MucpDestination.ADMIN
                     )
                     NavigationBar {
@@ -262,23 +273,25 @@ fun MucpAuthenticatedRoot(
                         modifier = Modifier.fillMaxHeight()
                     ) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        MucpDestination.entries.forEach { dest ->
-                            NavigationRailItem(
-                                selected = currentDest == dest,
-                                onClick = { currentDest = dest },
-                                modifier = Modifier.testTag(dest.testTag),
-                                icon = {
-                                    if (dest == MucpDestination.FINANCE && pendingCount > 0) {
-                                        BadgedBox(badge = { Badge { Text(pendingCount.toString()) } }) {
+                        MucpDestination.entries
+                            .filter { it != MucpDestination.PERMISSIONS || canManageUsers }
+                            .forEach { dest ->
+                                NavigationRailItem(
+                                    selected = currentDest == dest,
+                                    onClick = { currentDest = dest },
+                                    modifier = Modifier.testTag(dest.testTag),
+                                    icon = {
+                                        if (dest == MucpDestination.FINANCE && pendingCount > 0) {
+                                            BadgedBox(badge = { Badge { Text(pendingCount.toString()) } }) {
+                                                Icon(dest.icon, contentDescription = dest.label)
+                                            }
+                                        } else {
                                             Icon(dest.icon, contentDescription = dest.label)
                                         }
-                                    } else {
-                                        Icon(dest.icon, contentDescription = dest.label)
-                                    }
-                                },
-                                label = { Text(dest.label) }
-                            )
-                        }
+                                    },
+                                    label = { Text(dest.label) }
+                                )
+                            }
                     }
                 }
 
@@ -393,11 +406,17 @@ fun MucpAuthenticatedRoot(
 
                                 MucpDestination.REPORTS -> ReportsScreen(state = state)
 
+                                MucpDestination.PERMISSIONS -> PermissionsScreen(
+                                    state = state,
+                                    viewModel = viewModel
+                                )
+
                                 MucpDestination.ADMIN -> AdminScreen(
                                     state = state,
                                     viewModel = viewModel,
                                     currentThemeMode = currentThemeMode,
-                                    onChangeThemeMode = onChangeThemeMode
+                                    onChangeThemeMode = onChangeThemeMode,
+                                    onNavigateToPermissions = { currentDest = MucpDestination.PERMISSIONS }
                                 )
                             }
                         }
@@ -416,11 +435,14 @@ fun MucpAuthenticatedRoot(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )
                 HorizontalDivider()
-                listOf(
-                    Triple(MucpDestination.MEETINGS, "মিটিং ও কার্যক্রম ক্যালেন্ডার", "নোটিশ, আলোচ্যসূচি, উপস্থিতি ও সিদ্ধান্ত"),
-                    Triple(MucpDestination.REPORTS, "আর্থিক ও অডিট রিপোর্ট", "১৩টি রিপোর্ট • A4 PDF, প্রিন্ট ও Excel CSV"),
-                    Triple(MucpDestination.ADMIN, "অ্যাডমিন, পারমিশন ও ব্যাকআপ", "অনুমোদন নিয়ম, রোল, অডিট লগ ও JSON ব্যাকআপ")
-                ).forEach { (dest, title, subtitle) ->
+                buildList {
+                    add(Triple(MucpDestination.MEETINGS, "মিটিং ও কার্যক্রম ক্যালেন্ডার", "নোটিশ, আলোচ্যসূচি, উপস্থিতি ও সিদ্ধান্ত"))
+                    add(Triple(MucpDestination.REPORTS, "আর্থিক ও অডিট রিপোর্ট", "১৩টি রিপোর্ট • A4 PDF, প্রিন্ট ও Excel CSV"))
+                    if (canManageUsers) {
+                        add(Triple(MucpDestination.PERMISSIONS, "সুপার অ্যাডমিন পারমিশন পেইজ", "অর্থ সম্পাদকের আয়-ব্যয় ও সকল ইউজারের বিভাগীয় অ্যাক্সেস"))
+                    }
+                    add(Triple(MucpDestination.ADMIN, "অ্যাডমিন ও ব্যাকআপ", "অনুমোদন নিয়ম, থিম, অডিট লগ ও JSON ব্যাকআপ"))
+                }.forEach { (dest, title, subtitle) ->
                     ListItem(
                         headlineContent = { Text(title) },
                         supportingContent = { Text(subtitle) },

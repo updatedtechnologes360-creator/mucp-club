@@ -61,6 +61,7 @@ import com.example.data.ReportTable
 import com.example.model.BloodGroupOption
 import com.example.model.ClubMember
 import com.example.model.ClubPermission
+import com.example.model.ClubRole
 import com.example.model.MemberPrivateContact
 import com.example.model.MemberStatus
 import com.example.model.MembershipType
@@ -108,6 +109,8 @@ fun MembersScreen(
 ) {
     val context = LocalContext.current
     val canManage = state.currentUser.hasPermission(ClubPermission.MANAGE_MEMBERS)
+    val canDeleteMember = state.currentUser.roleEnum() == ClubRole.SUPER_ADMIN ||
+        (canManage && state.currentUser.hasPermission(ClubPermission.DELETE_RECORDS))
     val canExport = state.currentUser.hasPermission(ClubPermission.EXPORT_REPORTS)
     val canViewFin = state.currentUser.hasPermission(ClubPermission.VIEW_FINANCIALS)
     val currency = state.config.currencySymbol
@@ -118,6 +121,7 @@ fun MembersScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var editingMember by remember { mutableStateOf<ClubMember?>(null) }
     var viewingMember by remember { mutableStateOf<ClubMember?>(null) }
+    var deletingMember by remember { mutableStateOf<ClubMember?>(null) }
     var viewingAttachmentId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(openAddDialogInitially) {
@@ -414,6 +418,18 @@ fun MembersScreen(
                                         Icon(Icons.Rounded.Edit, contentDescription = "সদস্য সম্পাদনা")
                                     }
                                 }
+                                if (canDeleteMember) {
+                                    IconButton(
+                                        onClick = { deletingMember = member },
+                                        modifier = Modifier.testTag("delete_member_${member.memberCode}")
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = "সদস্য মুছে ফেলুন",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -466,6 +482,7 @@ fun MembersScreen(
             state = state,
             currencySymbol = currency,
             canManage = canManage,
+            canDelete = canDeleteMember,
             canEditProfile = canManage || isOwnProfile,
             canViewFin = canViewFin || isOwnProfile,
             viewModel = viewModel,
@@ -480,6 +497,43 @@ fun MembersScreen(
                 viewingMember = null
             },
             onDismiss = { viewingMember = null }
+        )
+    }
+
+    deletingMember?.let { member ->
+        AlertDialog(
+            onDismissRequest = { deletingMember = null },
+            title = { Text("সদস্য মুছে ফেলবেন?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "${member.fullName} (${member.memberCode})-কে ক্লাবের সদস্য তালিকা থেকে স্থায়ীভাবে মুছে ফেলা হবে।",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "সতর্কতা: সদস্যের ব্যক্তিগত যোগাযোগের তথ্যও মুছে যাবে। তবে পূর্বের চাঁদা ও অনুদানের হিসাব অডিটের জন্য সংরক্ষিত থাকবে।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteMember(member)
+                        deletingMember = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_delete_member_button")
+                ) {
+                    Text("হ্যাঁ, মুছে ফেলুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingMember = null }) {
+                    Text("বাতিল")
+                }
+            }
         )
     }
 
@@ -749,6 +803,7 @@ private fun MemberProfileDialog(
     state: ClubDashboardState,
     currencySymbol: String,
     canManage: Boolean,
+    canDelete: Boolean,
     canEditProfile: Boolean,
     canViewFin: Boolean,
     viewModel: ClubViewModel,
@@ -940,7 +995,7 @@ private fun MemberProfileDialog(
                     }
                 }
 
-                if (canManage) {
+                if (canDelete) {
                     if (!confirmDelete) {
                         TextButton(
                             onClick = { confirmDelete = true },

@@ -716,11 +716,25 @@ class ClubRepository(
         return try {
             requireUserId()
             val batch = db.batch()
+            val linkedUid = member.linkedUserUid?.takeIf { it.isNotBlank() }
+            if (linkedUid != null && (actor.roleEnum().isAdmin || actor.hasPermission(ClubPermission.MANAGE_USERS))) {
+                val userRef = db.collection("club_users").document(linkedUid)
+                val userExists = runCatching { userRef.get().await().exists() }.getOrDefault(false)
+                if (userExists) {
+                    batch.update(
+                        userRef,
+                        mapOf(
+                            "linkedMemberId" to FieldValue.delete(),
+                            "updatedAt" to serverTs()
+                        )
+                    )
+                }
+            }
             batch.delete(db.collection("members").document(member.id).collection("private").document("contact"))
             batch.delete(db.collection("members").document(member.id))
             appendAuditLogToBatch(
                 batch, actor, "DELETE_MEMBER", "MEMBER", member.id,
-                "Deleted member ${member.memberCode} (${member.fullName})"
+                "সদস্য মুছে ফেলা হয়েছে: ${member.memberCode} (${member.fullName})"
             )
             batch.commit().await()
             Result.success(Unit)
