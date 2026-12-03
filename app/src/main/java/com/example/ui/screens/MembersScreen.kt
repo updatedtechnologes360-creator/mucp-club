@@ -400,10 +400,13 @@ fun MembersScreen(
                                 }
                             }
                             Row {
+                                val isOwnProfile = member.id == state.currentUser.linkedMemberId ||
+                                    member.linkedUserUid == state.currentUser.uid ||
+                                    member.id == "mem_${state.currentUser.uid}"
                                 IconButton(onClick = { viewingMember = member }) {
                                     Icon(Icons.Rounded.Visibility, contentDescription = "সদস্য প্রোফাইল দেখুন")
                                 }
-                                if (canManage) {
+                                if (canManage || isOwnProfile) {
                                     IconButton(onClick = {
                                         editingMember = member
                                         showEditDialog = true
@@ -420,8 +423,10 @@ fun MembersScreen(
     }
 
     if (showEditDialog) {
+        val isSelfEditOnly = editingMember != null && !canManage
         AddEditMemberDialog(
             existing = editingMember,
+            isSelfEditOnly = isSelfEditOnly,
             suggestedCode = "MUCP-${(state.members.size + 1).toString().padStart(3, '0')}",
             viewModel = viewModel,
             onDismiss = { showEditDialog = false },
@@ -453,12 +458,16 @@ fun MembersScreen(
     }
 
     viewingMember?.let { member ->
+        val isOwnProfile = member.id == state.currentUser.linkedMemberId ||
+            member.linkedUserUid == state.currentUser.uid ||
+            member.id == "mem_${state.currentUser.uid}"
         MemberProfileDialog(
             member = member,
             state = state,
             currencySymbol = currency,
             canManage = canManage,
-            canViewFin = canViewFin,
+            canEditProfile = canManage || isOwnProfile,
+            canViewFin = canViewFin || isOwnProfile,
             viewModel = viewModel,
             onViewAttachment = { viewingAttachmentId = it },
             onEdit = {
@@ -487,6 +496,7 @@ fun MembersScreen(
 @Composable
 private fun AddEditMemberDialog(
     existing: ClubMember?,
+    isSelfEditOnly: Boolean = false,
     suggestedCode: String,
     viewModel: ClubViewModel,
     onDismiss: () -> Unit,
@@ -557,7 +567,8 @@ private fun AddEditMemberDialog(
 
                 OutlinedTextField(
                     value = memberCode,
-                    onValueChange = { memberCode = it },
+                    onValueChange = { if (!isSelfEditOnly) memberCode = it },
+                    enabled = !isSelfEditOnly,
                     label = { Text("সদস্য কোড *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -588,14 +599,16 @@ private fun AddEditMemberDialog(
                     }
                 }
 
-                Text("সদস্যের অবস্থা", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MemberStatus.entries.forEach { option ->
-                        FilterChip(
-                            selected = status == option,
-                            onClick = { status = option },
-                            label = { Text(option.label) }
-                        )
+                if (!isSelfEditOnly) {
+                    Text("সদস্যের অবস্থা", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MemberStatus.entries.forEach { option ->
+                            FilterChip(
+                                selected = status == option,
+                                onClick = { status = option },
+                                label = { Text(option.label) }
+                            )
+                        }
                     }
                 }
 
@@ -613,23 +626,25 @@ private fun AddEditMemberDialog(
                     }
                 }
 
-                Text("ক্লাব পদবি / দায়িত্ব", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    designationPresets.forEach { preset ->
-                        FilterChip(
-                            selected = clubDesignation == preset,
-                            onClick = { clubDesignation = preset },
-                            label = { Text(preset) }
-                        )
+                if (!isSelfEditOnly) {
+                    Text("ক্লাব পদবি / দায়িত্ব", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        designationPresets.forEach { preset ->
+                            FilterChip(
+                                selected = clubDesignation == preset,
+                                onClick = { clubDesignation = preset },
+                                label = { Text(preset) }
+                            )
+                        }
                     }
+                    OutlinedTextField(
+                        value = clubDesignation,
+                        onValueChange = { clubDesignation = it },
+                        label = { Text("পদবি (কাস্টম লিখতে পারেন)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-                OutlinedTextField(
-                    value = clubDesignation,
-                    onValueChange = { clubDesignation = it },
-                    label = { Text("পদবি (কাস্টম লিখতে পারেন)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 OutlinedTextField(
                     value = occupation,
@@ -693,7 +708,8 @@ private fun AddEditMemberDialog(
                 }
                 OutlinedTextField(
                     value = joiningDate,
-                    onValueChange = { joiningDate = it },
+                    onValueChange = { if (!isSelfEditOnly) joiningDate = it },
+                    enabled = !isSelfEditOnly,
                     label = { Text("যোগদানের তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -733,6 +749,7 @@ private fun MemberProfileDialog(
     state: ClubDashboardState,
     currencySymbol: String,
     canManage: Boolean,
+    canEditProfile: Boolean,
     canViewFin: Boolean,
     viewModel: ClubViewModel,
     onViewAttachment: (String) -> Unit,
@@ -945,8 +962,8 @@ private fun MemberProfileDialog(
             }
         },
         confirmButton = {
-            if (canManage) {
-                TextButton(onClick = onEdit) { Text("প্রোফাইল সম্পাদনা") }
+            if (canEditProfile) {
+                TextButton(onClick = onEdit) { Text(if (canManage) "প্রোফাইল সম্পাদনা" else "আমার প্রোফাইল সম্পাদনা") }
             }
         },
         dismissButton = {

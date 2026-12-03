@@ -691,3 +691,117 @@ test("Extended member profile fields (bloodGroup, photoAttachmentId, designation
   );
 });
 
+test("Member self-registration on sign-in succeeds for own deterministic member doc and rejects hijacking or role escalation", async () => {
+  await seedClubRolesAndConfig();
+  const memberDb = testEnv
+    .authenticatedContext(MEMBER_UID, {
+      email: "member@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const now = pastDate(4000);
+  const selfMemberId = `mem_${MEMBER_UID}`;
+
+  // Cannot create a member under someone else's ID or assign President designation
+  await assertFails(
+    memberDb.collection("members").doc("mem_other").set({
+      clubId: CLUB_ID,
+      memberCode: "MUCP-099",
+      fullName: "Spoofed Member",
+      membershipType: "LOCAL",
+      status: "ACTIVE",
+      village: "মানিকপুর",
+      country: "বাংলাদেশ",
+      joiningDate: "2026-12-03",
+      clubDesignation: "সাধারণ সদস্য",
+      linkedUserUid: MEMBER_UID,
+      createdByUid: MEMBER_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    memberDb.collection("members").doc(selfMemberId).set({
+      clubId: CLUB_ID,
+      memberCode: "MUCP-099",
+      fullName: "Self Escalator",
+      membershipType: "LOCAL",
+      status: "ACTIVE",
+      village: "মানিকপুর",
+      country: "বাংলাদেশ",
+      joiningDate: "2026-12-03",
+      clubDesignation: "সভাপতি",
+      linkedUserUid: MEMBER_UID,
+      createdByUid: MEMBER_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid self-registration creates members/mem_<uid>, private/contact, and links club_users/<uid>.linkedMemberId
+  await assertSucceeds(
+    memberDb.collection("members").doc(selfMemberId).set({
+      clubId: CLUB_ID,
+      memberCode: "MUCP-050",
+      fullName: "Rahim Member",
+      membershipType: "LOCAL",
+      status: "ACTIVE",
+      village: "মানিকপুর",
+      country: "বাংলাদেশ",
+      bloodGroup: "B+",
+      clubDesignation: "সাধারণ সদস্য",
+      occupation: "ব্যবসা",
+      fatherOrSpouseName: "আব্দুল করিম",
+      joiningDate: "2026-12-03",
+      linkedUserUid: MEMBER_UID,
+      createdByUid: MEMBER_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    memberDb.collection("members").doc(selfMemberId).collection("private").doc("contact").set({
+      clubId: CLUB_ID,
+      memberId: selfMemberId,
+      phone: "+8801711223344",
+      whatsapp: "+8801711223344",
+      emergencyContact: "+8801811223344",
+      dateOfBirth: "1995-03-20",
+      address: "মানিকপুর",
+      notes: "",
+      linkedUserUid: MEMBER_UID,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    memberDb.collection("club_users").doc(MEMBER_UID).update({
+      displayName: "Rahim Member",
+      linkedMemberId: selfMemberId,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Member can read their own private contact and update their own bloodGroup/occupation
+  await assertSucceeds(
+    memberDb.collection("members").doc(selfMemberId).collection("private").doc("contact").get()
+  );
+  await assertSucceeds(
+    memberDb.collection("members").doc(selfMemberId).update({
+      bloodGroup: "O+",
+      occupation: "চাকরি",
+      updatedAt: pastDate(500),
+    })
+  );
+
+  // Member cannot alter status or memberCode on self-update
+  await assertFails(
+    memberDb.collection("members").doc(selfMemberId).update({
+      memberCode: "MUCP-001",
+      updatedAt: pastDate(200),
+    })
+  );
+});
+
+

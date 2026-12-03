@@ -212,6 +212,16 @@ data class ClubDashboardState(
             }
             return map
         }
+
+    val currentUserMember: ClubMember?
+        get() = members.firstOrNull {
+            (!currentUser.linkedMemberId.isNullOrBlank() && it.id == currentUser.linkedMemberId) ||
+                it.linkedUserUid == currentUser.uid ||
+                it.id == "mem_${currentUser.uid}"
+        }
+
+    val needsMemberRegistration: Boolean
+        get() = currentUser.linkedMemberId.isNullOrBlank() && currentUserMember == null
 }
 
 fun formatCurrency(amount: Double, symbol: String = "৳"): String {
@@ -273,7 +283,7 @@ class ClubViewModel(
                         repository.observeMembers().unwrapFirestoreError(emptyList()),
                         repository.observeAccounts().unwrapFirestoreError(emptyList()),
                         if (canViewFin) repository.observeTransfers().unwrapFirestoreError(emptyList()) else flowOf(emptyList()),
-                        repository.observeContributions(canViewFin, currentUserId).unwrapFirestoreError(emptyList()),
+                        repository.observeContributions(canViewFin, currentUserId, user.linkedMemberId).unwrapFirestoreError(emptyList()),
                         repository.observeDonations(canViewFin, currentUserId).unwrapFirestoreError(emptyList())
                     ) { members, accounts, transfers, contributions, donations ->
                         CoreSlice(members, accounts, transfers, contributions, donations)
@@ -407,6 +417,43 @@ class ClubViewModel(
             actor, existing, memberCode, fullName, membershipType, status,
             village, country, joiningDate, bloodGroup, clubDesignation, occupation, fatherOrSpouseName,
             phone, whatsapp, emergencyContact, dateOfBirth, address, notes, photoAttachmentId
+        )
+    }
+
+    fun registerSelfAsMember(
+        suggestedCode: String,
+        fullName: String,
+        membershipType: String,
+        village: String,
+        country: String,
+        bloodGroup: String,
+        occupation: String,
+        fatherOrSpouseName: String,
+        phone: String,
+        whatsapp: String,
+        emergencyContact: String,
+        dateOfBirth: String,
+        address: String,
+        notes: String,
+        photoAttachmentId: String?
+    ) = runMutation("সদস্য রেজিস্ট্রেশন সম্পন্ন হয়েছে! ক্লাবে স্বাগতম।") { actor, _ ->
+        repository.registerSelfAsMember(
+            actor = actor,
+            suggestedCode = suggestedCode,
+            fullName = fullName,
+            membershipType = membershipType,
+            village = village,
+            country = country,
+            bloodGroup = bloodGroup,
+            occupation = occupation,
+            fatherOrSpouseName = fatherOrSpouseName,
+            phone = phone,
+            whatsapp = whatsapp,
+            emergencyContact = emergencyContact,
+            dateOfBirth = dateOfBirth,
+            address = address,
+            notes = notes,
+            photoAttachmentId = photoAttachmentId
         )
     }
 
@@ -611,11 +658,12 @@ class ClubViewModel(
         decisions: String,
         noticeText: String,
         attendeeNames: List<String>,
+        audioMeetingLink: String?,
         attachmentId: String?
     ) = runMutation(if (existing == null) "মিটিং নির্ধারিত হয়েছে" else "মিটিং তথ্য হালনাগাদ হয়েছে") { actor, _ ->
         repository.saveMeeting(
             actor, existing, title, meetingDate, meetingTime, location,
-            agenda, minutes, decisions, noticeText, attendeeNames, attachmentId
+            agenda, minutes, decisions, noticeText, attendeeNames, audioMeetingLink, attachmentId
         )
     }
 

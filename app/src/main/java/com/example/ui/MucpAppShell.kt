@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ThemeMode
+import com.example.ui.auth.MemberRegistrationScreen
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FinanceActionRequest
@@ -121,8 +122,14 @@ fun MucpAuthenticatedRoot(
     var financeRequest by remember { mutableStateOf(FinanceActionRequest.NONE) }
     var openAddMember by remember { mutableStateOf(false) }
     var openAddAid by remember { mutableStateOf(false) }
+    var skippedRegistration by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showMoreSheet || currentDest != MucpDestination.DASHBOARD) {
+    val activeSuccessState = (uiState as? UiState.Success)?.data
+    val requiresRegistrationOnboarding = activeSuccessState != null &&
+        activeSuccessState.needsMemberRegistration &&
+        !(skippedRegistration && (activeSuccessState.currentUser.roleEnum().isOfficer || activeSuccessState.currentUser.roleEnum().isAdmin))
+
+    BackHandler(enabled = !requiresRegistrationOnboarding && (showMoreSheet || currentDest != MucpDestination.DASHBOARD)) {
         if (showMoreSheet) {
             showMoreSheet = false
         } else {
@@ -130,7 +137,7 @@ fun MucpAuthenticatedRoot(
         }
     }
 
-    val pendingCount = (uiState as? UiState.Success)?.data?.pendingExpensesCount ?: 0
+    val pendingCount = activeSuccessState?.pendingExpensesCount ?: 0
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -204,7 +211,7 @@ fun MucpAuthenticatedRoot(
                 )
             },
             bottomBar = {
-                if (!useRail) {
+                if (!useRail && !requiresRegistrationOnboarding) {
                     val primaryTabs = listOf(
                         MucpDestination.DASHBOARD,
                         MucpDestination.MEMBERS,
@@ -250,7 +257,7 @@ fun MucpAuthenticatedRoot(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useRail) {
+                if (useRail && !requiresRegistrationOnboarding) {
                     NavigationRail(
                         modifier = Modifier.fillMaxHeight()
                     ) {
@@ -313,7 +320,16 @@ fun MucpAuthenticatedRoot(
 
                         is UiState.Success -> {
                             val state = s.data
-                            when (currentDest) {
+                            if (requiresRegistrationOnboarding) {
+                                MemberRegistrationScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    busy = busy,
+                                    canSkip = state.currentUser.roleEnum().isOfficer || state.currentUser.roleEnum().isAdmin,
+                                    onSkip = { skippedRegistration = true },
+                                    onSignOutClick = onSignOutClick
+                                )
+                            } else when (currentDest) {
                                 MucpDestination.DASHBOARD -> DashboardScreen(
                                     state = state,
                                     onQuickAddIncome = {

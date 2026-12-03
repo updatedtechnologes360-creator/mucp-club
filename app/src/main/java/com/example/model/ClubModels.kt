@@ -434,6 +434,7 @@ data class ClubMeeting(
     val noticeText: String? = null,
     val attendeeNames: List<String> = emptyList(),
     val attendeeCount: Long = 0L,
+    val audioMeetingLink: String? = null,
     val attachmentId: String? = null,
     val createdByUid: String = "",
     val createdByName: String = "",

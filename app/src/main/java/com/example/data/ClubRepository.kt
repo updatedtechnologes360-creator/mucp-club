@@ -314,11 +314,14 @@ class ClubRepository(
         AccountTransfer::class.java
     )
 
-    fun observeContributions(viewAll: Boolean, uid: String): Flow<List<ContributionRecord>> {
+    fun observeContributions(viewAll: Boolean, uid: String, linkedMemberId: String? = null): Flow<List<ContributionRecord>> {
         val q = if (viewAll) {
             db.collection("contributions").whereEqualTo("clubId", CLUB_ID)
         } else {
-            db.collection("contributions").whereEqualTo("clubId", CLUB_ID).whereEqualTo("createdByUid", uid)
+            val targetMemberId = linkedMemberId?.takeIf { it.isNotBlank() } ?: "mem_$uid"
+            db.collection("contributions")
+                .whereEqualTo("clubId", CLUB_ID)
+                .whereEqualTo("memberId", targetMemberId)
         }
         return safeCollectionFlow("contributions", q, ContributionRecord::class.java)
     }
@@ -477,6 +480,8 @@ class ClubRepository(
             val cleanOccupation = occupation.trim().take(80)
             val cleanFather = fatherOrSpouseName.trim().take(100)
 
+            val canManageAll = actor.hasPermission(ClubPermission.MANAGE_MEMBERS)
+
             val batch = db.batch()
             val memberRef = db.collection("members").document(memberId)
             if (existingMember == null) {
@@ -501,7 +506,7 @@ class ClubRepository(
                         "updatedAt" to serverTs()
                     )
                 )
-            } else {
+            } else if (canManageAll) {
                 batch.update(
                     memberRef,
                     mapOfNonNull(
@@ -514,6 +519,21 @@ class ClubRepository(
                         "joiningDate" to joiningDate.ifBlank { todayDateStr() }.take(32),
                         "bloodGroup" to cleanBlood,
                         "clubDesignation" to cleanDesignation,
+                        "occupation" to cleanOccupation,
+                        "fatherOrSpouseName" to cleanFather,
+                        "photoAttachmentId" to (photoAttachmentId ?: if (existingMember.photoAttachmentId != null) FieldValue.delete() else null),
+                        "updatedAt" to serverTs()
+                    )
+                )
+            } else {
+                batch.update(
+                    memberRef,
+                    mapOfNonNull(
+                        "fullName" to fullName.trim().take(100),
+                        "membershipType" to membershipType,
+                        "village" to village.trim().take(100),
+                        "country" to country.trim().take(80),
+                        "bloodGroup" to cleanBlood,
                         "occupation" to cleanOccupation,
                         "fatherOrSpouseName" to cleanFather,
                         "photoAttachmentId" to (photoAttachmentId ?: if (existingMember.photoAttachmentId != null) FieldValue.delete() else null),
@@ -534,7 +554,7 @@ class ClubRepository(
                     "dateOfBirth" to dateOfBirth.trim().take(32),
                     "address" to address.trim().take(300),
                     "notes" to notes.trim().take(1000),
-                    "linkedUserUid" to existingMember?.linkedUserUid,
+                    "linkedUserUid" to (existingMember?.linkedUserUid ?: if (!canManageAll) uid else null),
                     "updatedAt" to serverTs()
                 )
             )
@@ -548,6 +568,124 @@ class ClubRepository(
                 summary = "${if (existingMember == null) "নতুন সদস্য যোগ:" else "সদস্য হালনাগাদ:"} $memberCode ($fullName, $membershipType, $status)"
             )
 
+            batch.commit().await()
+            Result.success(memberId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun registerSelfAsMember(
+        actor: ClubUser,
+        suggestedCode: String,
+        fullName: String,
+        membershipType: String,
+        village: String,
+        country: String,
+        bloodGroup: String,
+        occupation: String,
+        fatherOrSpouseName: String,
+        phone: String,
+        whatsapp: String,
+        emergencyContact: String,
+        dateOfBirth: String,
+        address: String,
+        notes: String,
+        photoAttachmentId: String?
+    ): Result<String> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        val memberId = "mem_$uid"
+        val path = "members/$memberId"
+        return try {
+            val cleanName = fullName.trim().take(100)
+            require(cleanName.length >= 2) { "পূর্ণ নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(phone.trim().length >= 6) { "সঠিক মোবাইল নম্বর প্রদান করুন।" }
+
+            val memberRef = db.collection("members").document(memberId)
+            val existingMemberSnap = memberRef.get().await()
+            val userRef = db.collection("club_users").document(uid)
+
+            if (existingMemberSnap.exists()) {
+                userRef.update(
+                    mapOf(
+                        "displayName" to cleanName,
+                        "linkedMemberId" to memberId,
+                        "updatedAt" to serverTs()
+                    )
+                ).await()
+                return Result.success(memberId)
+            }
+
+            val cleanCode = suggestedCode.trim()
+                .ifBlank { "MUCP-${uid.take(4).uppercase(Locale.US)}" }
+                .take(32)
+            val cleanBlood = bloodGroup.trim().take(16)
+            val cleanOccupation = occupation.trim().take(80)
+            val cleanFather = fatherOrSpouseName.trim().take(100)
+            val cleanVillage = village.trim().ifBlank { "মানিকপুর" }.take(100)
+            val cleanCountry = country.trim().ifBlank { "বাংলাদেশ" }.take(80)
+
+            val batch = db.batch()
+            batch.set(
+                memberRef,
+                mapOfNonNull(
+                    "clubId" to CLUB_ID,
+                    "memberCode" to cleanCode,
+                    "fullName" to cleanName,
+                    "membershipType" to membershipType,
+                    "status" to "ACTIVE",
+                    "village" to cleanVillage,
+                    "country" to cleanCountry,
+                    "joiningDate" to todayDateStr(),
+                    "bloodGroup" to cleanBlood.takeIf { it.isNotEmpty() },
+                    "clubDesignation" to "সাধারণ সদস্য",
+                    "occupation" to cleanOccupation.takeIf { it.isNotEmpty() },
+                    "fatherOrSpouseName" to cleanFather.takeIf { it.isNotEmpty() },
+                    "photoAttachmentId" to photoAttachmentId,
+                    "linkedUserUid" to uid,
+                    "createdByUid" to uid,
+                    "createdAt" to serverTs(),
+                    "updatedAt" to serverTs()
+                )
+            )
+            batch.set(
+                memberRef.collection("private").document("contact"),
+                mapOfNonNull(
+                    "clubId" to CLUB_ID,
+                    "memberId" to memberId,
+                    "phone" to phone.trim().take(40),
+                    "whatsapp" to whatsapp.trim().take(40),
+                    "emergencyContact" to emergencyContact.trim().take(60),
+                    "dateOfBirth" to dateOfBirth.trim().take(32),
+                    "address" to address.trim().take(300),
+                    "notes" to notes.trim().take(1000),
+                    "linkedUserUid" to uid,
+                    "updatedAt" to serverTs()
+                )
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "displayName" to cleanName,
+                    "linkedMemberId" to memberId,
+                    "updatedAt" to serverTs()
+                )
+            )
+            appendAuditLogToBatch(
+                batch = batch,
+                actor = actor,
+                action = "SELF_REGISTER_MEMBER",
+                entityType = "MEMBER",
+                recordId = memberId,
+                summary = "সাইন-ইন পরবর্তী স্ব-নিবন্ধন সম্পন্ন: $cleanCode ($cleanName)"
+            )
             batch.commit().await()
             Result.success(memberId)
         } catch (e: CancellationException) {
@@ -1300,6 +1438,7 @@ class ClubRepository(
         decisions: String,
         noticeText: String,
         attendeeNames: List<String>,
+        audioMeetingLink: String?,
         attachmentId: String?
     ): Result<String> {
         val meetingId = existing?.id?.takeIf { it.isNotBlank() } ?: newDocId("meet")
@@ -1308,6 +1447,10 @@ class ClubRepository(
             val uid = requireUserId()
             require(title.trim().length >= 2) { "মিটিংয়ের শিরোনাম লেখা আবশ্যক।" }
             require(location.trim().length >= 2) { "মিটিংয়ের স্থান লেখা আবশ্যক।" }
+            val cleanAudioLink = audioMeetingLink?.trim()?.take(300) ?: ""
+            require(cleanAudioLink.isEmpty() || cleanAudioLink.startsWith("https://")) {
+                "অডিও মিটিং লিংক অবশ্যই https:// দিয়ে শুরু হতে হবে।"
+            }
             val cleanAttendees = attendeeNames.map { it.trim() }.filter { it.isNotEmpty() }.take(150)
 
             val batch = db.batch()
@@ -1327,6 +1470,7 @@ class ClubRepository(
                         "noticeText" to noticeText.trim().takeIf { it.isNotEmpty() }?.take(1000),
                         "attendeeNames" to cleanAttendees,
                         "attendeeCount" to cleanAttendees.size.toLong(),
+                        "audioMeetingLink" to cleanAudioLink.takeIf { it.isNotEmpty() },
                         "attachmentId" to attachmentId,
                         "createdByUid" to uid,
                         "createdByName" to actor.displayName.take(100),
@@ -1348,6 +1492,7 @@ class ClubRepository(
                         "noticeText" to noticeText.trim().take(1000),
                         "attendeeNames" to cleanAttendees,
                         "attendeeCount" to cleanAttendees.size.toLong(),
+                        "audioMeetingLink" to cleanAudioLink,
                         "attachmentId" to (attachmentId ?: existing.attachmentId),
                         "updatedAt" to serverTs()
                     )

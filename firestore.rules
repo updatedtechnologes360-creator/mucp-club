@@ -309,6 +309,7 @@ service cloud.firestore {
              data.attendeeNames is list && data.attendeeNames.size() <= 150 &&
              (data.attendeeNames.size() == 0 || data.attendeeNames[0] is string) &&
              data.attendeeCount is int && data.attendeeCount >= 0 && data.attendeeCount <= 500 &&
+             (!('audioMeetingLink' in data) || (data.audioMeetingLink is string && data.audioMeetingLink.size() <= 300 && (data.audioMeetingLink == '' || data.audioMeetingLink.matches('^https://.*')))) &&
              (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
              data.createdByUid is string && data.createdByUid.size() <= 128 &&
              data.createdByName is string && data.createdByName.size() <= 100 &&
@@ -369,7 +370,14 @@ service cloud.firestore {
                            incoming().role == existing().role &&
                            incoming().active == existing().active &&
                            incoming().permissions == existing().permissions &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt'])
+                           (
+                             !incoming().diff(existing()).affectedKeys().hasAny(['linkedMemberId']) ||
+                             (
+                               (!('linkedMemberId' in existing()) || existing().linkedMemberId == null) &&
+                               incoming().linkedMemberId == ('mem_' + request.auth.uid)
+                             )
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'linkedMemberId', 'updatedAt'])
                          )
                        );
 
@@ -388,30 +396,64 @@ service cloud.firestore {
     match /members/{memberId} {
       allow get: if isSignedIn() && isValidId(memberId) && isActiveClubUser();
       allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
-      allow create: if isSignedIn() && isValidId(memberId) && hasPermission('manageMembers') &&
+      allow create: if isSignedIn() && isValidId(memberId) &&
                        isValidMember(incoming()) &&
                        incoming().createdByUid == request.auth.uid &&
                        incoming().keys().hasAll(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'createdByUid', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'createdByUid', 'createdAt', 'updatedAt']);
-      allow update: if isSignedIn() && isValidId(memberId) && hasPermission('manageMembers') &&
+                       incoming().keys().hasOnly(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       (
+                         hasPermission('manageMembers') ||
+                         (
+                           isActiveClubUser() &&
+                           memberId == ('mem_' + request.auth.uid) &&
+                           ('linkedUserUid' in incoming()) &&
+                           incoming().linkedUserUid == request.auth.uid &&
+                           incoming().status == 'ACTIVE' &&
+                           (!('clubDesignation' in incoming()) || incoming().clubDesignation == 'সাধারণ সদস্য' || incoming().clubDesignation == '')
+                         )
+                       );
+      allow update: if isSignedIn() && isValidId(memberId) &&
                        isValidMember(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'updatedAt']);
+                       (
+                         (
+                           hasPermission('manageMembers') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'updatedAt'])
+                         ) ||
+                         (
+                           isActiveClubUser() &&
+                           (memberId == ('mem_' + request.auth.uid) || (('linkedUserUid' in existing()) && existing().linkedUserUid == request.auth.uid)) &&
+                           incoming().memberCode == existing().memberCode &&
+                           incoming().status == existing().status &&
+                           incoming().joiningDate == existing().joiningDate &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'membershipType', 'village', 'country', 'bloodGroup', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'updatedAt'])
+                         )
+                       );
       allow delete: if isSignedIn() && isValidId(memberId) && hasPermission('deleteRecords') && hasPermission('manageMembers');
 
       // Split Collection PII: private phone, WhatsApp, address, notes
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(memberId) && isValidId(docId) && (
           isOfficer() ||
+          memberId == ('mem_' + request.auth.uid) ||
           (exists(/databases/$(database)/documents/members/$(memberId)/private/$(docId)) && existing().linkedUserUid == request.auth.uid)
         );
         allow list: if false;
         allow create, update: if isSignedIn() && isValidId(memberId) && isValidId(docId) &&
-                                 hasPermission('manageMembers') &&
                                  isValidMemberPrivateContact(incoming()) &&
-                                 incoming().memberId == memberId;
+                                 incoming().memberId == memberId &&
+                                 (
+                                   hasPermission('manageMembers') ||
+                                   (
+                                     isActiveClubUser() &&
+                                     docId == 'contact' &&
+                                     memberId == ('mem_' + request.auth.uid) &&
+                                     ('linkedUserUid' in incoming()) &&
+                                     incoming().linkedUserUid == request.auth.uid
+                                   )
+                                 );
         allow delete: if isSignedIn() && isValidId(memberId) && isValidId(docId) && hasPermission('deleteRecords');
       }
     }
@@ -443,9 +485,15 @@ service cloud.firestore {
     }
 
     match /contributions/{contributionId} {
-      allow get: if isSignedIn() && isValidId(contributionId) && (hasPermission('viewFinancials') || existing().createdByUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(contributionId) && (
+        hasPermission('viewFinancials') ||
+        existing().createdByUid == request.auth.uid ||
+        existing().memberId == ('mem_' + request.auth.uid)
+      );
       allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (
-        hasPermission('viewFinancials') || resource.data.createdByUid == request.auth.uid
+        hasPermission('viewFinancials') ||
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.memberId == ('mem_' + request.auth.uid)
       );
       allow create: if isSignedIn() && isValidId(contributionId) &&
                        hasPermission('addIncome') &&
