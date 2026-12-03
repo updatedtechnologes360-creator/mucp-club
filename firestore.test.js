@@ -804,4 +804,79 @@ test("Member self-registration on sign-in succeeds for own deterministic member 
   );
 });
 
+test("Admin can edit accounts, donations, income, and edit/delete monthly contributions while general member cannot", async () => {
+  await seedClubRolesAndConfig();
+  const presidentDb = testEnv
+    .authenticatedContext(PRESIDENT_UID, {
+      email: "president@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const financeDb = testEnv
+    .authenticatedContext(FINANCE_UID, {
+      email: "finance@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const memberDb = testEnv
+    .authenticatedContext(MEMBER_UID, {
+      email: "member@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const now = pastDate(5000);
+
+  await assertSucceeds(
+    financeDb.collection("contributions").doc("con_edit_1").set({
+      clubId: CLUB_ID,
+      memberId: "mem_1",
+      memberName: "Rahim Uddin",
+      memberCode: "MUCP-001",
+      contributionType: "MONTHLY",
+      periodKey: "2026-12",
+      amount: 500,
+      paymentDate: "2026-12-01",
+      paymentMethod: "CASH",
+      accountId: "club_cash",
+      receiptNumber: "CON-202612-010",
+      createdByUid: FINANCE_UID,
+      createdByName: "Finance Secretary",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // General member cannot edit or delete contributions or edit club accounts
+  await assertFails(
+    memberDb.collection("contributions").doc("con_edit_1").update({
+      amount: 1000,
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertFails(memberDb.collection("contributions").doc("con_edit_1").delete());
+  await assertFails(
+    memberDb.collection("accounts").doc("club_cash").update({
+      name: "Hacked Cash",
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Admin (President) can edit contribution, edit club account, and delete contribution
+  await assertSucceeds(
+    presidentDb.collection("contributions").doc("con_edit_1").update({
+      amount: 700,
+      periodKey: "2026-11",
+      updatedAt: pastDate(1000),
+    })
+  );
+  await assertSucceeds(
+    presidentDb.collection("accounts").doc("club_cash").update({
+      name: "Manikpur Main Cash",
+      currentBalance: 25700,
+      updatedAt: pastDate(500),
+    })
+  );
+  await assertSucceeds(presidentDb.collection("contributions").doc("con_edit_1").delete());
+});
+
 

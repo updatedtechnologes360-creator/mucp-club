@@ -791,6 +791,63 @@ class ClubRepository(
         }
     }
 
+    suspend fun updateAccount(
+        actor: ClubUser,
+        existing: ClubAccount,
+        name: String,
+        accountType: AccountType,
+        bankName: String?,
+        accountNumberMasked: String?,
+        openingBalance: Double,
+        currentBalance: Double
+    ): Result<Unit> {
+        val path = "accounts/${existing.id}"
+        return try {
+            requireUserId()
+            require(name.trim().length >= 2) { "হিসাবের নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            val batch = db.batch()
+            batch.update(
+                db.collection("accounts").document(existing.id),
+                mapOf(
+                    "name" to name.trim().take(80),
+                    "accountType" to accountType.name,
+                    "bankName" to (bankName?.trim()?.take(100) ?: ""),
+                    "accountNumberMasked" to (accountNumberMasked?.trim()?.take(40) ?: ""),
+                    "openingBalance" to openingBalance,
+                    "currentBalance" to currentBalance,
+                    "updatedAt" to serverTs()
+                )
+            )
+            appendAuditLogToBatch(
+                batch, actor, "UPDATE_ACCOUNT", "ACCOUNT", existing.id,
+                "হিসাব হালনাগাদ: '${name.trim()}' (${accountType.label}), ব্যালেন্স $currentBalance"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun adjustAccountBalanceIfExists(
+        batch: com.google.firebase.firestore.WriteBatch,
+        accountId: String,
+        delta: Double
+    ) {
+        if (accountId.isBlank() || kotlin.math.abs(delta) < 0.0001) return
+        val ref = db.collection("accounts").document(accountId)
+        val exists = runCatching { ref.get().await().exists() }.getOrDefault(false)
+        if (exists) {
+            batch.update(
+                ref,
+                mapOf("currentBalance" to FieldValue.increment(delta), "updatedAt" to serverTs())
+            )
+        }
+    }
+
     suspend fun transferBetweenAccounts(
         actor: ClubUser,
         fromAccount: ClubAccount,
@@ -1075,6 +1132,259 @@ class ClubRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateContribution(
+        actor: ClubUser,
+        existing: ContributionRecord,
+        member: ClubMember,
+        contributionType: String,
+        periodKey: String,
+        amount: Double,
+        paymentDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ): Result<Unit> {
+        val path = "contributions/${existing.id}"
+        return try {
+            requireUserId()
+            val cleanPeriod = periodKey.trim().take(16)
+            require(cleanPeriod.length >= 4) { "সঠিক মাস বা বছর (YYYY-MM / YYYY) প্রদান করুন।" }
+            require(amount > 0.0) { "চাঁদার পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
+            val receipt = receiptNumber.trim().ifBlank { existing.receiptNumber }.take(40)
+
+            val batch = db.batch()
+            batch.update(
+                db.collection("contributions").document(existing.id),
+                mapOfNonNull(
+                    "memberId" to member.id,
+                    "memberName" to member.fullName.take(100),
+                    "memberCode" to member.memberCode.take(32),
+                    "contributionType" to contributionType,
+                    "periodKey" to cleanPeriod,
+                    "amount" to amount,
+                    "paymentDate" to paymentDate.ifBlank { existing.paymentDate.ifBlank { todayDateStr() } }.take(32),
+                    "paymentMethod" to paymentMethod.take(40),
+                    "accountId" to accountId,
+                    "receiptNumber" to receipt,
+                    "attachmentId" to (attachmentId ?: existing.attachmentId),
+                    "notes" to (notes?.trim()?.take(500) ?: ""),
+                    "updatedAt" to serverTs()
+                )
+            )
+            if (existing.accountId == accountId) {
+                adjustAccountBalanceIfExists(batch, accountId, amount - existing.amount)
+            } else {
+                adjustAccountBalanceIfExists(batch, existing.accountId, -existing.amount)
+                adjustAccountBalanceIfExists(batch, accountId, amount)
+            }
+            appendAuditLogToBatch(
+                batch, actor, "UPDATE_CONTRIBUTION", "CONTRIBUTION", existing.id,
+                "চাঁদা হালনাগাদ: ${member.fullName} ($cleanPeriod), পূর্বের ${existing.amount} -> নতুন $amount [রশিদ $receipt]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteContribution(
+        actor: ClubUser,
+        contribution: ContributionRecord
+    ): Result<Unit> {
+        val path = "contributions/${contribution.id}"
+        return try {
+            requireUserId()
+            val batch = db.batch()
+            adjustAccountBalanceIfExists(batch, contribution.accountId, -contribution.amount)
+            batch.delete(db.collection("contributions").document(contribution.id))
+            appendAuditLogToBatch(
+                batch, actor, "DELETE_CONTRIBUTION", "CONTRIBUTION", contribution.id,
+                "চাঁদার রশিদ মুছে ফেলা হয়েছে: ${contribution.memberName} (${contribution.periodKey}) পরিমাণ ${contribution.amount} [রশিদ ${contribution.receiptNumber}]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateDonation(
+        actor: ClubUser,
+        existing: DonationRecord,
+        donorName: String,
+        memberId: String?,
+        amount: Double,
+        donationDate: String,
+        purpose: String,
+        category: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ): Result<Unit> {
+        val path = "donations/${existing.id}"
+        return try {
+            requireUserId()
+            require(donorName.trim().length >= 2) { "দাতার নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(purpose.trim().length >= 2) { "অনুদানের উদ্দেশ্য কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(amount > 0.0) { "পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
+            val receipt = receiptNumber.trim().ifBlank { existing.receiptNumber }.take(40)
+
+            val batch = db.batch()
+            batch.update(
+                db.collection("donations").document(existing.id),
+                mapOfNonNull(
+                    "donorName" to donorName.trim().take(120),
+                    "memberId" to (memberId?.takeIf { it.isNotBlank() } ?: FieldValue.delete()),
+                    "amount" to amount,
+                    "donationDate" to donationDate.ifBlank { existing.donationDate.ifBlank { todayDateStr() } }.take(32),
+                    "purpose" to purpose.trim().take(200),
+                    "category" to category,
+                    "paymentMethod" to paymentMethod.take(40),
+                    "accountId" to accountId,
+                    "receiptNumber" to receipt,
+                    "attachmentId" to (attachmentId ?: existing.attachmentId),
+                    "notes" to (notes?.trim()?.take(500) ?: ""),
+                    "updatedAt" to serverTs()
+                )
+            )
+            if (existing.accountId == accountId) {
+                adjustAccountBalanceIfExists(batch, accountId, amount - existing.amount)
+            } else {
+                adjustAccountBalanceIfExists(batch, existing.accountId, -existing.amount)
+                adjustAccountBalanceIfExists(batch, accountId, amount)
+            }
+            appendAuditLogToBatch(
+                batch, actor, "UPDATE_DONATION", "DONATION", existing.id,
+                "অনুদান হালনাগাদ: ${donorName.trim()} (${existing.amount} -> $amount) [রশিদ $receipt]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteDonation(
+        actor: ClubUser,
+        donation: DonationRecord
+    ): Result<Unit> {
+        val path = "donations/${donation.id}"
+        return try {
+            requireUserId()
+            val batch = db.batch()
+            adjustAccountBalanceIfExists(batch, donation.accountId, -donation.amount)
+            batch.delete(db.collection("donations").document(donation.id))
+            appendAuditLogToBatch(
+                batch, actor, "DELETE_DONATION", "DONATION", donation.id,
+                "অনুদান মুছে ফেলা হয়েছে: ${donation.donorName} পরিমাণ ${donation.amount} [রশিদ ${donation.receiptNumber}]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateIncomeEntry(
+        actor: ClubUser,
+        existing: IncomeEntry,
+        title: String,
+        category: String,
+        sourceName: String,
+        amount: Double,
+        incomeDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ): Result<Unit> {
+        val path = "income_entries/${existing.id}"
+        return try {
+            requireUserId()
+            require(title.trim().length >= 2) { "আয়ের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(sourceName.trim().length >= 2) { "উৎসের নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(amount > 0.0) { "পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
+            val receipt = receiptNumber.trim().ifBlank { existing.receiptNumber }.take(40)
+
+            val batch = db.batch()
+            batch.update(
+                db.collection("income_entries").document(existing.id),
+                mapOfNonNull(
+                    "title" to title.trim().take(140),
+                    "category" to category.trim().take(60),
+                    "sourceName" to sourceName.trim().take(120),
+                    "amount" to amount,
+                    "incomeDate" to incomeDate.ifBlank { existing.incomeDate.ifBlank { todayDateStr() } }.take(32),
+                    "paymentMethod" to paymentMethod.take(40),
+                    "accountId" to accountId,
+                    "receiptNumber" to receipt,
+                    "attachmentId" to (attachmentId ?: existing.attachmentId),
+                    "notes" to (notes?.trim()?.take(500) ?: ""),
+                    "updatedAt" to serverTs()
+                )
+            )
+            if (existing.accountId == accountId) {
+                adjustAccountBalanceIfExists(batch, accountId, amount - existing.amount)
+            } else {
+                adjustAccountBalanceIfExists(batch, existing.accountId, -existing.amount)
+                adjustAccountBalanceIfExists(batch, accountId, amount)
+            }
+            appendAuditLogToBatch(
+                batch, actor, "UPDATE_INCOME", "INCOME", existing.id,
+                "অন্যান্য আয় হালনাগাদ: '${title.trim()}' (${existing.amount} -> $amount) [রশিদ $receipt]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteIncomeEntry(
+        actor: ClubUser,
+        income: IncomeEntry
+    ): Result<Unit> {
+        val path = "income_entries/${income.id}"
+        return try {
+            requireUserId()
+            val batch = db.batch()
+            adjustAccountBalanceIfExists(batch, income.accountId, -income.amount)
+            batch.delete(db.collection("income_entries").document(income.id))
+            appendAuditLogToBatch(
+                batch, actor, "DELETE_INCOME", "INCOME", income.id,
+                "অন্যান্য আয় মুছে ফেলা হয়েছে: '${income.title}' পরিমাণ ${income.amount} [রশিদ ${income.receiptNumber}]"
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

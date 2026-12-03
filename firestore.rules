@@ -466,7 +466,7 @@ service cloud.firestore {
                        isValidAccount(incoming()) &&
                        incoming().createdByUid == request.auth.uid;
       allow update: if isSignedIn() && isValidId(accountId) &&
-                       (isOfficer() || hasPermission('addIncome') || hasPermission('approveExpense')) &&
+                       (isOfficer() || hasPermission('addIncome') || hasPermission('approveExpense') || hasPermission('editRecords') || hasPermission('deleteRecords') || hasPermission('manageSettings')) &&
                        isValidAccount(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
@@ -500,12 +500,13 @@ service cloud.firestore {
                        isValidContribution(incoming()) &&
                        incoming().createdByUid == request.auth.uid;
       allow update: if isSignedIn() && isValidId(contributionId) &&
-                       hasPermission('editRecords') &&
+                       (hasPermission('editRecords') || isClubAdmin()) &&
                        isValidContribution(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt;
-      allow delete: if isSignedIn() && isValidId(contributionId) && hasPermission('deleteRecords');
+      allow delete: if isSignedIn() && isValidId(contributionId) &&
+                       (hasPermission('deleteRecords') || isClubAdmin());
     }
 
     match /donations/{donationId} {
@@ -518,12 +519,13 @@ service cloud.firestore {
                        isValidDonation(incoming()) &&
                        incoming().createdByUid == request.auth.uid;
       allow update: if isSignedIn() && isValidId(donationId) &&
-                       hasPermission('editRecords') &&
+                       (hasPermission('editRecords') || isClubAdmin()) &&
                        isValidDonation(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt;
-      allow delete: if isSignedIn() && isValidId(donationId) && hasPermission('deleteRecords');
+      allow delete: if isSignedIn() && isValidId(donationId) &&
+                       (hasPermission('deleteRecords') || isClubAdmin());
     }
 
     match /income_entries/{incomeId} {
@@ -534,12 +536,13 @@ service cloud.firestore {
                        isValidIncomeEntry(incoming()) &&
                        incoming().createdByUid == request.auth.uid;
       allow update: if isSignedIn() && isValidId(incomeId) &&
-                       hasPermission('editRecords') &&
+                       (hasPermission('editRecords') || isClubAdmin()) &&
                        isValidIncomeEntry(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt;
-      allow delete: if isSignedIn() && isValidId(incomeId) && hasPermission('deleteRecords');
+      allow delete: if isSignedIn() && isValidId(incomeId) &&
+                       (hasPermission('deleteRecords') || isClubAdmin());
     }
 
     match /expenses/{expenseId} {
@@ -607,7 +610,7 @@ service cloud.firestore {
                          // Action 3: Edit details while still PENDING
                          (
                            existing().status == 'PENDING' &&
-                           (existing().submittedByUid == request.auth.uid || hasPermission('editRecords')) &&
+                           (existing().submittedByUid == request.auth.uid || hasPermission('editRecords') || isClubAdmin()) &&
                            incoming().status == 'PENDING' &&
                            incoming().approverUids == existing().approverUids &&
                            incoming().approvalHistory == existing().approvalHistory &&
@@ -617,7 +620,7 @@ service cloud.firestore {
 
       // Protect approved/historical financial records from accidental deletion
       allow delete: if isSignedIn() && isValidId(expenseId) &&
-                       hasPermission('deleteRecords') &&
+                       (hasPermission('deleteRecords') || isClubAdmin()) &&
                        existing().status == 'PENDING';
     }
 

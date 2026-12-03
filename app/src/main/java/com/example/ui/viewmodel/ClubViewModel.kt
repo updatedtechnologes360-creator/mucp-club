@@ -471,6 +471,20 @@ class ClubViewModel(
         repository.createAccount(actor, name, type, bankName, accountNumberMasked, openingBalance)
     }
 
+    fun updateAccount(
+        existing: ClubAccount,
+        name: String,
+        type: AccountType,
+        bankName: String?,
+        accountNumberMasked: String?,
+        openingBalance: Double,
+        currentBalance: Double
+    ) = runMutation("ক্লাব হিসাব হালনাগাদ হয়েছে") { actor, _ ->
+        repository.updateAccount(
+            actor, existing, name, type, bankName, accountNumberMasked, openingBalance, currentBalance
+        )
+    }
+
     fun transferBetweenAccounts(
         from: ClubAccount,
         to: ClubAccount,
@@ -518,6 +532,30 @@ class ClubViewModel(
         )
     }
 
+    fun updateContribution(
+        existing: ContributionRecord,
+        member: ClubMember,
+        contributionType: String,
+        periodKey: String,
+        amount: Double,
+        paymentDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ) = runMutation("চাঁদার রশিদ হালনাগাদ হয়েছে") { actor, _ ->
+        repository.updateContribution(
+            actor, existing, member, contributionType, periodKey, amount,
+            paymentDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
+        )
+    }
+
+    fun deleteContribution(contribution: ContributionRecord) =
+        runMutation("মাসিক চাঁদার রশিদ মুছে ফেলা হয়েছে") { actor, _ ->
+            repository.deleteContribution(actor, contribution)
+        }
+
     fun addDonation(
         donorName: String,
         memberId: String?,
@@ -537,6 +575,31 @@ class ClubViewModel(
         )
     }
 
+    fun updateDonation(
+        existing: DonationRecord,
+        donorName: String,
+        memberId: String?,
+        amount: Double,
+        donationDate: String,
+        purpose: String,
+        category: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ) = runMutation("অনুদান তথ্য হালনাগাদ হয়েছে") { actor, _ ->
+        repository.updateDonation(
+            actor, existing, donorName, memberId, amount, donationDate, purpose,
+            category, paymentMethod, accountId, receiptNumber, attachmentId, notes
+        )
+    }
+
+    fun deleteDonation(donation: DonationRecord) =
+        runMutation("অনুদান রশিদ মুছে ফেলা হয়েছে") { actor, _ ->
+            repository.deleteDonation(actor, donation)
+        }
+
     fun addIncome(
         title: String,
         category: String,
@@ -554,6 +617,30 @@ class ClubViewModel(
             incomeDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
         )
     }
+
+    fun updateIncome(
+        existing: IncomeEntry,
+        title: String,
+        category: String,
+        sourceName: String,
+        amount: Double,
+        incomeDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ) = runMutation("আয়ের হিসাব হালনাগাদ হয়েছে") { actor, _ ->
+        repository.updateIncomeEntry(
+            actor, existing, title, category, sourceName, amount,
+            incomeDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
+        )
+    }
+
+    fun deleteIncome(income: IncomeEntry) =
+        runMutation("আয়ের হিসাব মুছে ফেলা হয়েছে") { actor, _ ->
+            repository.deleteIncomeEntry(actor, income)
+        }
 
     fun submitExpense(
         title: String,

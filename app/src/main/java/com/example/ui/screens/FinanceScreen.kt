@@ -38,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,12 +64,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.ExportManager
 import com.example.data.ReportTable
+import com.example.model.ClubAccount
 import com.example.model.ClubMember
 import com.example.model.ClubPermission
+import com.example.model.ContributionRecord
 import com.example.model.DonationCategory
+import com.example.model.DonationRecord
 import com.example.model.ExpenseCategory
 import com.example.model.ExpenseRecord
 import com.example.model.ExpenseStatus
+import com.example.model.IncomeEntry
 import com.example.model.MemberStatus
 import com.example.model.MonthlyDuesCalculator
 import com.example.model.MonthlyDuesStanding
@@ -121,12 +126,19 @@ fun FinanceScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
 
     var showAddContribution by remember { mutableStateOf(false) }
+    var editingContribution by remember { mutableStateOf<ContributionRecord?>(null) }
+    var deletingContribution by remember { mutableStateOf<ContributionRecord?>(null) }
     var preselectedMemberForContribution by remember { mutableStateOf<ClubMember?>(null) }
     var showAddDonation by remember { mutableStateOf(false) }
+    var editingDonation by remember { mutableStateOf<DonationRecord?>(null) }
+    var deletingDonation by remember { mutableStateOf<DonationRecord?>(null) }
     var showAddIncome by remember { mutableStateOf(false) }
+    var editingIncome by remember { mutableStateOf<IncomeEntry?>(null) }
+    var deletingIncome by remember { mutableStateOf<IncomeEntry?>(null) }
     var editingExpense by remember { mutableStateOf<ExpenseRecord?>(null) }
     var showAddEditExpense by remember { mutableStateOf(false) }
     var showCreateAccount by remember { mutableStateOf(false) }
+    var editingAccount by remember { mutableStateOf<ClubAccount?>(null) }
     var showTransferDialog by remember { mutableStateOf(false) }
     var viewingAttachmentId by remember { mutableStateOf<String?>(null) }
 
@@ -138,17 +150,20 @@ fun FinanceScreen(
             }
             FinanceActionRequest.ADD_CONTRIBUTION -> {
                 selectedTab = 0
+                editingContribution = null
                 preselectedMemberForContribution = null
                 showAddContribution = true
                 onConsumeRequest()
             }
             FinanceActionRequest.ADD_DONATION -> {
                 selectedTab = 1
+                editingDonation = null
                 showAddDonation = true
                 onConsumeRequest()
             }
             FinanceActionRequest.ADD_INCOME -> {
                 selectedTab = 2
+                editingIncome = null
                 showAddIncome = true
                 onConsumeRequest()
             }
@@ -185,19 +200,48 @@ fun FinanceScreen(
             0 -> ContributionsTab(
                 state = state,
                 onAddContribution = { member ->
+                    editingContribution = null
                     preselectedMemberForContribution = member
                     showAddContribution = true
+                },
+                onEditContribution = { con ->
+                    editingContribution = con
+                    preselectedMemberForContribution = null
+                    showAddContribution = true
+                },
+                onDeleteContribution = { con ->
+                    deletingContribution = con
                 },
                 onViewAttachment = { viewingAttachmentId = it }
             )
             1 -> DonationsTab(
                 state = state,
-                onAddDonation = { showAddDonation = true },
+                onAddDonation = {
+                    editingDonation = null
+                    showAddDonation = true
+                },
+                onEditDonation = { don ->
+                    editingDonation = don
+                    showAddDonation = true
+                },
+                onDeleteDonation = { don ->
+                    deletingDonation = don
+                },
                 onViewAttachment = { viewingAttachmentId = it }
             )
             2 -> IncomeTab(
                 state = state,
-                onAddIncome = { showAddIncome = true },
+                onAddIncome = {
+                    editingIncome = null
+                    showAddIncome = true
+                },
+                onEditIncome = { inc ->
+                    editingIncome = inc
+                    showAddIncome = true
+                },
+                onDeleteIncome = { inc ->
+                    deletingIncome = inc
+                },
                 onViewAttachment = { viewingAttachmentId = it }
             )
             3 -> ExpensesApprovalsTab(
@@ -215,7 +259,14 @@ fun FinanceScreen(
             )
             4 -> AccountsAndTransfersTab(
                 state = state,
-                onCreateAccount = { showCreateAccount = true },
+                onCreateAccount = {
+                    editingAccount = null
+                    showCreateAccount = true
+                },
+                onEditAccount = { acc ->
+                    editingAccount = acc
+                    showCreateAccount = true
+                },
                 onTransfer = { showTransferDialog = true }
             )
         }
@@ -225,30 +276,137 @@ fun FinanceScreen(
         AddContributionDialog(
             state = state,
             viewModel = viewModel,
+            existing = editingContribution,
             preselectedMember = preselectedMemberForContribution,
-            onDismiss = { showAddContribution = false }
+            onDismiss = {
+                showAddContribution = false
+                editingContribution = null
+            }
         )
     }
     if (showAddDonation) {
-        AddDonationDialog(state = state, viewModel = viewModel, onDismiss = { showAddDonation = false })
+        AddDonationDialog(
+            state = state,
+            viewModel = viewModel,
+            existing = editingDonation,
+            onDismiss = {
+                showAddDonation = false
+                editingDonation = null
+            }
+        )
     }
     if (showAddIncome) {
-        AddIncomeDialog(state = state, viewModel = viewModel, onDismiss = { showAddIncome = false })
+        AddIncomeDialog(
+            state = state,
+            viewModel = viewModel,
+            existing = editingIncome,
+            onDismiss = {
+                showAddIncome = false
+                editingIncome = null
+            }
+        )
     }
     if (showAddEditExpense) {
         AddEditExpenseDialog(
             state = state,
             viewModel = viewModel,
             existing = editingExpense,
-            onDismiss = { showAddEditExpense = false }
+            onDismiss = {
+                showAddEditExpense = false
+                editingExpense = null
+            }
         )
     }
     if (showCreateAccount) {
-        CreateAccountDialog(viewModel = viewModel, onDismiss = { showCreateAccount = false })
+        CreateAccountDialog(
+            viewModel = viewModel,
+            existing = editingAccount,
+            onDismiss = {
+                showCreateAccount = false
+                editingAccount = null
+            }
+        )
     }
     if (showTransferDialog) {
         AccountTransferDialog(state = state, viewModel = viewModel, onDismiss = { showTransferDialog = false })
     }
+
+    deletingContribution?.let { con ->
+        AlertDialog(
+            onDismissRequest = { deletingContribution = null },
+            title = { Text("চাঁদার রশিদ মুছে ফেলবেন?") },
+            text = {
+                Text(
+                    "${con.memberName}-এর ${MonthlyDuesCalculator.formatMonthLabel(con.periodKey)} মাসের ${formatCurrency(con.amount, state.config.currencySymbol)} চাঁদার রশিদ (#${con.receiptNumber}) মুছে ফেলা হবে এবং সংশ্লিষ্ট হিসাব থেকে এই টাকা বাদ দেওয়া হবে।",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteContribution(con)
+                        deletingContribution = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseError),
+                    modifier = Modifier.testTag("confirm_delete_contribution_button")
+                ) { Text("হ্যাঁ, মুছে ফেলুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingContribution = null }) { Text("বাতিল") }
+            }
+        )
+    }
+
+    deletingDonation?.let { don ->
+        AlertDialog(
+            onDismissRequest = { deletingDonation = null },
+            title = { Text("অনুদান রশিদ মুছে ফেলবেন?") },
+            text = {
+                Text(
+                    "${don.donorName}-এর ${formatCurrency(don.amount, state.config.currencySymbol)} অনুদান রশিদ (#${don.receiptNumber}) মুছে ফেলা হবে এবং হিসাব ব্যালেন্স সমন্বয় করা হবে।",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteDonation(don)
+                        deletingDonation = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseError)
+                ) { Text("হ্যাঁ, মুছে ফেলুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingDonation = null }) { Text("বাতিল") }
+            }
+        )
+    }
+
+    deletingIncome?.let { inc ->
+        AlertDialog(
+            onDismissRequest = { deletingIncome = null },
+            title = { Text("অন্যান্য আয় মুছে ফেলবেন?") },
+            text = {
+                Text(
+                    "'${inc.title}' (${formatCurrency(inc.amount, state.config.currencySymbol)}) এন্ট্রিটি মুছে ফেলা হবে এবং হিসাব ব্যালেন্স সমন্বয় করা হবে।",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteIncome(inc)
+                        deletingIncome = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseError)
+                ) { Text("হ্যাঁ, মুছে ফেলুন") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingIncome = null }) { Text("বাতিল") }
+            }
+        )
+    }
+
     viewingAttachmentId?.let { attId ->
         AttachmentViewerDialog(attachmentId = attId, viewModel = viewModel, onDismiss = { viewingAttachmentId = null })
     }
@@ -259,12 +417,17 @@ fun FinanceScreen(
 private fun ContributionsTab(
     state: ClubDashboardState,
     onAddContribution: (ClubMember?) -> Unit,
+    onEditContribution: (ContributionRecord) -> Unit,
+    onDeleteContribution: (ContributionRecord) -> Unit,
     onViewAttachment: (String) -> Unit
 ) {
     val currency = state.config.currencySymbol
     val canAdd = state.currentUser.hasPermission(ClubPermission.ADD_INCOME)
     val canViewFin = state.currentUser.hasPermission(ClubPermission.VIEW_FINANCIALS)
+    val canEdit = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.EDIT_RECORDS)
+    val canDelete = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.DELETE_RECORDS)
     var periodFilter by remember { mutableStateOf("") }
+    var memberFilterId by remember { mutableStateOf<String?>(null) }
     var subTab by remember(canViewFin) {
         mutableStateOf(if (canViewFin) ContributionSubTab.ALL_MEMBERS else ContributionSubTab.RECEIPTS)
     }
@@ -281,9 +444,17 @@ private fun ContributionsTab(
             .sortedByDescending { it.advanceMonthKeys.size }
     }
 
-    val filteredRecords = remember(state.contributions, periodFilter) {
+    val receiptCountByMember = remember(state.contributions) {
+        state.contributions.groupingBy { it.memberId }.eachCount()
+    }
+
+    val filteredRecords = remember(state.contributions, periodFilter, memberFilterId) {
         val p = periodFilter.trim()
-        if (p.isBlank()) state.contributions else state.contributions.filter { it.periodKey.startsWith(p) }
+        state.contributions.filter { con ->
+            val matchPeriod = p.isBlank() || con.periodKey.startsWith(p) || con.memberName.contains(p, ignoreCase = true) || con.receiptNumber.contains(p, ignoreCase = true)
+            val matchMember = memberFilterId == null || con.memberId == memberFilterId
+            matchPeriod && matchMember
+        }
     }
 
     LazyColumn(
@@ -349,13 +520,23 @@ private fun ContributionsTab(
                     }
 
                     if (subTab == ContributionSubTab.RECEIPTS) {
-                        OutlinedTextField(
-                            value = periodFilter,
-                            onValueChange = { periodFilter = it },
-                            label = { Text("মাস বা বছর ফিল্টার (যেমন YYYY-MM বা YYYY)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            memberFilterId?.let { mid ->
+                                val memberName = state.members.firstOrNull { it.id == mid }?.fullName ?: "নির্বাচিত সদস্য"
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { memberFilterId = null },
+                                    label = { Text("সদস্য: $memberName (সকল রশিদ দেখুন ✕)") }
+                                )
+                            }
+                            OutlinedTextField(
+                                value = periodFilter,
+                                onValueChange = { periodFilter = it },
+                                label = { Text("মাস, সদস্য বা রশিদ খুঁজুন (যেমন YYYY-MM)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
@@ -379,6 +560,7 @@ private fun ContributionsTab(
                 }
             } else {
                 items(targetList, key = { it.member.id }) { st ->
+                    val memberReceipts = receiptCountByMember[st.member.id] ?: 0
                     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
@@ -439,6 +621,18 @@ private fun ContributionsTab(
                                     color = Emerald700
                                 )
                             }
+                            if (memberReceipts > 0 && (canEdit || canDelete)) {
+                                TextButton(
+                                    onClick = {
+                                        memberFilterId = st.member.id
+                                        subTab = ContributionSubTab.RECEIPTS
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("রশিদ দেখুন / এডিট / ডিলিট (${MonthlyDuesCalculator.toBanglaDigits(memberReceipts.toString())})")
+                                }
+                            }
                         }
                     }
                 }
@@ -478,6 +672,31 @@ private fun ContributionsTab(
                             Text(item.paymentMethod, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
                         }
                         AttachmentChipButton(item.attachmentId, onViewAttachment)
+                        if (canEdit || canDelete) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (canEdit) {
+                                    TextButton(
+                                        onClick = { onEditContribution(item) },
+                                        modifier = Modifier.testTag("edit_contribution_${item.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("সম্পাদনা")
+                                    }
+                                }
+                                if (canDelete) {
+                                    TextButton(
+                                        onClick = { onDeleteContribution(item) },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = RoseError),
+                                        modifier = Modifier.testTag("delete_contribution_${item.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("মুছে ফেলুন")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -490,11 +709,15 @@ private fun ContributionsTab(
 private fun DonationsTab(
     state: ClubDashboardState,
     onAddDonation: () -> Unit,
+    onEditDonation: (DonationRecord) -> Unit,
+    onDeleteDonation: (DonationRecord) -> Unit,
     onViewAttachment: (String) -> Unit
 ) {
     val context = LocalContext.current
     val currency = state.config.currencySymbol
     val canAdd = state.currentUser.hasPermission(ClubPermission.ADD_INCOME)
+    val canEdit = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.EDIT_RECORDS)
+    val canDelete = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.DELETE_RECORDS)
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<DonationCategory?>(null) }
 
@@ -590,6 +813,31 @@ private fun DonationsTab(
                             }
                         }
                         AttachmentChipButton(don.attachmentId, onViewAttachment)
+                        if (canEdit || canDelete) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (canEdit) {
+                                    TextButton(
+                                        onClick = { onEditDonation(don) },
+                                        modifier = Modifier.testTag("edit_donation_${don.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("সম্পাদনা")
+                                    }
+                                }
+                                if (canDelete) {
+                                    TextButton(
+                                        onClick = { onDeleteDonation(don) },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = RoseError),
+                                        modifier = Modifier.testTag("delete_donation_${don.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("মুছে ফেলুন")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -597,14 +845,19 @@ private fun DonationsTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IncomeTab(
     state: ClubDashboardState,
     onAddIncome: () -> Unit,
+    onEditIncome: (IncomeEntry) -> Unit,
+    onDeleteIncome: (IncomeEntry) -> Unit,
     onViewAttachment: (String) -> Unit
 ) {
     val currency = state.config.currencySymbol
     val canAdd = state.currentUser.hasPermission(ClubPermission.ADD_INCOME)
+    val canEdit = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.EDIT_RECORDS)
+    val canDelete = state.currentUser.roleEnum().isAdmin || state.currentUser.hasPermission(ClubPermission.DELETE_RECORDS)
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -644,6 +897,31 @@ private fun IncomeTab(
                         }
                         StatusPill(inc.receiptNumber, Emerald100, Emerald700)
                         AttachmentChipButton(inc.attachmentId, onViewAttachment)
+                        if (canEdit || canDelete) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (canEdit) {
+                                    TextButton(
+                                        onClick = { onEditIncome(inc) },
+                                        modifier = Modifier.testTag("edit_income_${inc.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("সম্পাদনা")
+                                    }
+                                }
+                                if (canDelete) {
+                                    TextButton(
+                                        onClick = { onDeleteIncome(inc) },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = RoseError),
+                                        modifier = Modifier.testTag("delete_income_${inc.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("মুছে ফেলুন")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -664,8 +942,8 @@ private fun ExpensesApprovalsTab(
     val user = state.currentUser
     val canAdd = user.hasPermission(ClubPermission.ADD_EXPENSE)
     val canApprove = user.hasPermission(ClubPermission.APPROVE_EXPENSE)
-    val canEdit = user.hasPermission(ClubPermission.EDIT_RECORDS)
-    val canDelete = user.hasPermission(ClubPermission.DELETE_RECORDS)
+    val canEdit = user.roleEnum().isAdmin || user.hasPermission(ClubPermission.EDIT_RECORDS)
+    val canDelete = user.roleEnum().isAdmin || user.hasPermission(ClubPermission.DELETE_RECORDS)
 
     var query by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf<ExpenseStatus?>(null) }
@@ -874,10 +1152,14 @@ private fun ExpensesApprovalsTab(
 private fun AccountsAndTransfersTab(
     state: ClubDashboardState,
     onCreateAccount: () -> Unit,
+    onEditAccount: (ClubAccount) -> Unit,
     onTransfer: () -> Unit
 ) {
     val currency = state.config.currencySymbol
     val canManageFin = state.currentUser.hasPermission(ClubPermission.ADD_INCOME) || state.currentUser.hasPermission(ClubPermission.MANAGE_SETTINGS)
+    val canEditAcc = state.currentUser.roleEnum().isAdmin ||
+        state.currentUser.hasPermission(ClubPermission.EDIT_RECORDS) ||
+        state.currentUser.hasPermission(ClubPermission.MANAGE_SETTINGS)
     val openingTotal = state.accounts.sumOf { it.openingBalance }
     val expectedClosing = openingTotal + state.totalIncome - state.totalExpenses
     val actualTotal = state.totalClubBalance
@@ -926,19 +1208,29 @@ private fun AccountsAndTransfersTab(
                         Column {
                             Text(acc.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                listOfNotNull(acc.typeEnum().label, acc.bankName, acc.accountNumberMasked).joinToString(" • "),
+                                listOfNotNull(acc.typeEnum().label, acc.bankName?.takeIf { it.isNotBlank() }, acc.accountNumberMasked?.takeIf { it.isNotBlank() }).joinToString(" • "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text("প্রারম্ভিক ব্যালেন্স: ${formatCurrency(acc.openingBalance, currency)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text(
-                        formatCurrency(acc.currentBalance, currency),
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
-                        color = Emerald600,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            formatCurrency(acc.currentBalance, currency),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
+                            color = Emerald600,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (canEditAcc) {
+                            IconButton(
+                                onClick = { onEditAccount(acc) },
+                                modifier = Modifier.testTag("edit_account_${acc.id}")
+                            ) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "হিসাব সম্পাদনা")
+                            }
+                        }
+                    }
                 }
             }
         }

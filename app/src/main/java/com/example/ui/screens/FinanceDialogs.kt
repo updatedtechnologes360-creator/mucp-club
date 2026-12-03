@@ -31,10 +31,13 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AccountType
 import com.example.model.ClubAccount
 import com.example.model.ClubMember
+import com.example.model.ContributionRecord
 import com.example.model.ContributionType
 import com.example.model.DonationCategory
+import com.example.model.DonationRecord
 import com.example.model.ExpenseCategory
 import com.example.model.ExpenseRecord
+import com.example.model.IncomeEntry
 import com.example.model.MonthlyDuesCalculator
 import com.example.model.PaymentMethodOption
 import com.example.ui.components.AttachmentPickerRow
@@ -52,26 +55,47 @@ import java.util.Locale
 fun AddContributionDialog(
     state: ClubDashboardState,
     viewModel: ClubViewModel,
+    existing: ContributionRecord? = null,
     preselectedMember: ClubMember? = null,
     defaultPeriodKey: String = state.currentMonthKey,
     onDismiss: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    var selectedMember by remember { mutableStateOf(preselectedMember ?: state.members.firstOrNull()) }
-    var type by remember { mutableStateOf(ContributionType.MONTHLY) }
-    var customPeriodKey by remember { mutableStateOf(defaultPeriodKey) }
-    var selectedPeriods by remember { mutableStateOf<Set<String>>(setOf(defaultPeriodKey)) }
-    var amountPerPeriodStr by remember {
+    var selectedMember by remember(existing, preselectedMember) {
         mutableStateOf(
-            if (state.config.monthlyFeeDefault > 0) state.config.monthlyFeeDefault.toInt().toString() else "500"
+            existing?.let { ex -> state.members.firstOrNull { it.id == ex.memberId } }
+                ?: preselectedMember
+                ?: state.members.firstOrNull()
         )
     }
-    var paymentDate by remember { mutableStateOf(today) }
-    var paymentMethod by remember { mutableStateOf(PaymentMethodOption.CASH) }
-    var selectedAccount by remember { mutableStateOf(state.accounts.firstOrNull()) }
-    var receiptNumber by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var attachmentId by remember { mutableStateOf<String?>(null) }
+    var type by remember(existing) { mutableStateOf(existing?.typeEnum() ?: ContributionType.MONTHLY) }
+    var customPeriodKey by remember(existing) { mutableStateOf(existing?.periodKey ?: defaultPeriodKey) }
+    var selectedPeriods by remember(existing) {
+        mutableStateOf(setOf(existing?.periodKey ?: defaultPeriodKey))
+    }
+    var amountPerPeriodStr by remember(existing) {
+        mutableStateOf(
+            existing?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+                ?: if (state.config.monthlyFeeDefault > 0) state.config.monthlyFeeDefault.toInt().toString() else "500"
+        )
+    }
+    var paymentDate by remember(existing) { mutableStateOf(existing?.paymentDate?.ifBlank { today } ?: today) }
+    var paymentMethod by remember(existing) {
+        mutableStateOf(
+            PaymentMethodOption.entries.firstOrNull {
+                it.label == existing?.paymentMethod || it.name == existing?.paymentMethod
+            } ?: PaymentMethodOption.CASH
+        )
+    }
+    var selectedAccount by remember(existing) {
+        mutableStateOf(
+            existing?.let { ex -> state.accounts.firstOrNull { it.id == ex.accountId } }
+                ?: state.accounts.firstOrNull()
+        )
+    }
+    var receiptNumber by remember(existing) { mutableStateOf(existing?.receiptNumber ?: "") }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
+    var attachmentId by remember(existing) { mutableStateOf(existing?.attachmentId) }
 
     val memberStatus = remember(selectedMember, state.memberDuesStatuses, state.contributions, state.config.monthlyFeeDefault, state.currentMonthKey) {
         selectedMember?.let { mem ->
@@ -80,8 +104,8 @@ fun AddContributionDialog(
         }
     }
 
-    LaunchedEffect(selectedMember?.id, type) {
-        if (type == ContributionType.MONTHLY && memberStatus != null) {
+    LaunchedEffect(selectedMember?.id, type, existing?.id) {
+        if (existing == null && type == ContributionType.MONTHLY && memberStatus != null) {
             val defaultChoice = memberStatus.dueMonthKeys.firstOrNull()
                 ?: if (state.currentMonthKey !in memberStatus.paidMonthKeys) state.currentMonthKey
                 else MonthlyDuesCalculator.nextMonthsKeys(state.currentMonthKey, 1).firstOrNull()
@@ -94,9 +118,10 @@ fun AddContributionDialog(
         MonthlyDuesCalculator.nextMonthsKeys(state.currentMonthKey, 6)
     }
 
-    val selectableMonthlyPeriods = remember(memberStatus, state.currentMonthKey, advanceCandidates) {
+    val selectableMonthlyPeriods = remember(memberStatus, state.currentMonthKey, advanceCandidates, existing?.periodKey) {
         val dueList = memberStatus?.dueMonthKeys.orEmpty()
         val combined = linkedSetOf<String>()
+        existing?.periodKey?.takeIf { it.length == 7 }?.let { combined.add(it) }
         combined.addAll(dueList)
         combined.add(state.currentMonthKey)
         combined.addAll(advanceCandidates)
@@ -105,7 +130,7 @@ fun AddContributionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("সদস্যের চাঁদা আদায়") },
+        title = { Text(if (existing == null) "সদস্যের চাঁদা আদায়" else "চাঁদার রশিদ সম্পাদনা") },
         text = {
             Column(
                 modifier = Modifier
@@ -189,7 +214,7 @@ fun AddContributionDialog(
                     Text("বকেয়া / চলতি / অগ্রিম মাস নির্বাচন করুন (একাধিক বাছাই করা যাবে):", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         selectableMonthlyPeriods.forEach { ym ->
-                            val alreadyPaid = memberStatus?.paidMonthKeys?.contains(ym) == true
+                            val alreadyPaid = memberStatus?.paidMonthKeys?.contains(ym) == true && ym != existing?.periodKey
                             val isDue = memberStatus?.dueMonthKeys?.contains(ym) == true
                             val isAdvance = ym > state.currentMonthKey
                             val suffix = when {
@@ -203,7 +228,12 @@ fun AddContributionDialog(
                                 selected = picked,
                                 enabled = !alreadyPaid,
                                 onClick = {
-                                    selectedPeriods = if (picked) selectedPeriods - ym else selectedPeriods + ym
+                                    if (existing != null) {
+                                        selectedPeriods = setOf(ym)
+                                        customPeriodKey = ym
+                                    } else {
+                                        selectedPeriods = if (picked) selectedPeriods - ym else selectedPeriods + ym
+                                    }
                                 },
                                 label = { Text("${MonthlyDuesCalculator.formatMonthLabel(ym)}$suffix") }
                             )
@@ -296,7 +326,26 @@ fun AddContributionDialog(
                 onClick = {
                     val m = selectedMember ?: return@Button
                     val acc = selectedAccount ?: return@Button
-                    if (periodsToSave.size > 1) {
+                    if (existing != null) {
+                        val periodToSave = if (type == ContributionType.MONTHLY) {
+                            customPeriodKey.trim().ifBlank { periodsToSave.first() }
+                        } else {
+                            customPeriodKey.trim().ifBlank { existing.periodKey }
+                        }
+                        viewModel.updateContribution(
+                            existing = existing,
+                            member = m,
+                            contributionType = type.name,
+                            periodKey = periodToSave,
+                            amount = amount,
+                            paymentDate = paymentDate,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    } else if (periodsToSave.size > 1) {
                         viewModel.addContributionsForPeriods(
                             member = m,
                             contributionType = type.name,
@@ -326,7 +375,7 @@ fun AddContributionDialog(
                     onDismiss()
                 },
                 enabled = selectedMember != null && selectedAccount != null && amount > 0.0 && periodsToSave.isNotEmpty()
-            ) { Text("চাঁদা সংরক্ষণ করুন") }
+            ) { Text(if (existing == null) "চাঁদা সংরক্ষণ করুন" else "পরিবর্তন সংরক্ষণ করুন") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
@@ -337,24 +386,42 @@ fun AddContributionDialog(
 fun AddDonationDialog(
     state: ClubDashboardState,
     viewModel: ClubViewModel,
+    existing: DonationRecord? = null,
     onDismiss: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    var donorName by remember { mutableStateOf("") }
-    var linkedMember by remember { mutableStateOf<ClubMember?>(null) }
-    var amountStr by remember { mutableStateOf("") }
-    var donationDate by remember { mutableStateOf(today) }
-    var purpose by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(DonationCategory.GENERAL) }
-    var paymentMethod by remember { mutableStateOf(PaymentMethodOption.CASH) }
-    var selectedAccount by remember { mutableStateOf(state.accounts.firstOrNull()) }
-    var receiptNumber by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var attachmentId by remember { mutableStateOf<String?>(null) }
+    var donorName by remember(existing) { mutableStateOf(existing?.donorName ?: "") }
+    var linkedMember by remember(existing) {
+        mutableStateOf(existing?.memberId?.let { mid -> state.members.firstOrNull { it.id == mid } })
+    }
+    var amountStr by remember(existing) {
+        mutableStateOf(
+            existing?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+        )
+    }
+    var donationDate by remember(existing) { mutableStateOf(existing?.donationDate?.ifBlank { today } ?: today) }
+    var purpose by remember(existing) { mutableStateOf(existing?.purpose ?: "") }
+    var category by remember(existing) { mutableStateOf(existing?.categoryEnum() ?: DonationCategory.GENERAL) }
+    var paymentMethod by remember(existing) {
+        mutableStateOf(
+            PaymentMethodOption.entries.firstOrNull {
+                it.label == existing?.paymentMethod || it.name == existing?.paymentMethod
+            } ?: PaymentMethodOption.CASH
+        )
+    }
+    var selectedAccount by remember(existing) {
+        mutableStateOf(
+            existing?.let { ex -> state.accounts.firstOrNull { it.id == ex.accountId } }
+                ?: state.accounts.firstOrNull()
+        )
+    }
+    var receiptNumber by remember(existing) { mutableStateOf(existing?.receiptNumber ?: "") }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
+    var attachmentId by remember(existing) { mutableStateOf(existing?.attachmentId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("অনুদান সংরক্ষণ করুন") },
+        title = { Text(if (existing == null) "অনুদান সংরক্ষণ করুন" else "অনুদানের তথ্য সম্পাদনা") },
         text = {
             Column(
                 modifier = Modifier
@@ -443,23 +510,40 @@ fun AddDonationDialog(
             Button(
                 onClick = {
                     val acc = selectedAccount ?: return@Button
-                    viewModel.addDonation(
-                        donorName = donorName,
-                        memberId = linkedMember?.id,
-                        amount = amt,
-                        donationDate = donationDate,
-                        purpose = purpose,
-                        category = category.name,
-                        paymentMethod = paymentMethod.label,
-                        accountId = acc.id,
-                        receiptNumber = receiptNumber,
-                        attachmentId = attachmentId,
-                        notes = notes
-                    )
+                    if (existing == null) {
+                        viewModel.addDonation(
+                            donorName = donorName,
+                            memberId = linkedMember?.id,
+                            amount = amt,
+                            donationDate = donationDate,
+                            purpose = purpose,
+                            category = category.name,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    } else {
+                        viewModel.updateDonation(
+                            existing = existing,
+                            donorName = donorName,
+                            memberId = linkedMember?.id,
+                            amount = amt,
+                            donationDate = donationDate,
+                            purpose = purpose,
+                            category = category.name,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    }
                     onDismiss()
                 },
                 enabled = donorName.trim().length >= 2 && purpose.trim().length >= 2 && amt > 0.0 && selectedAccount != null
-            ) { Text("সংরক্ষণ করুন") }
+            ) { Text(if (existing == null) "সংরক্ষণ করুন" else "হালনাগাদ করুন") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
@@ -470,24 +554,40 @@ fun AddDonationDialog(
 fun AddIncomeDialog(
     state: ClubDashboardState,
     viewModel: ClubViewModel,
+    existing: IncomeEntry? = null,
     onDismiss: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val categories = listOf("অনুষ্ঠানের আয়", "তহবিল সংগ্রহ", "ব্যাংক মুনাফা", "অনুদান / স্পন্সরশিপ", "অন্যান্য আয়")
-    var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(categories.first()) }
-    var sourceName by remember { mutableStateOf("") }
-    var amountStr by remember { mutableStateOf("") }
-    var incomeDate by remember { mutableStateOf(today) }
-    var paymentMethod by remember { mutableStateOf(PaymentMethodOption.CASH) }
-    var selectedAccount by remember { mutableStateOf(state.accounts.firstOrNull()) }
-    var receiptNumber by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var attachmentId by remember { mutableStateOf<String?>(null) }
+    var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
+    var category by remember(existing) { mutableStateOf(existing?.category?.ifBlank { categories.first() } ?: categories.first()) }
+    var sourceName by remember(existing) { mutableStateOf(existing?.sourceName ?: "") }
+    var amountStr by remember(existing) {
+        mutableStateOf(
+            existing?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+        )
+    }
+    var incomeDate by remember(existing) { mutableStateOf(existing?.incomeDate?.ifBlank { today } ?: today) }
+    var paymentMethod by remember(existing) {
+        mutableStateOf(
+            PaymentMethodOption.entries.firstOrNull {
+                it.label == existing?.paymentMethod || it.name == existing?.paymentMethod
+            } ?: PaymentMethodOption.CASH
+        )
+    }
+    var selectedAccount by remember(existing) {
+        mutableStateOf(
+            existing?.let { ex -> state.accounts.firstOrNull { it.id == ex.accountId } }
+                ?: state.accounts.firstOrNull()
+        )
+    }
+    var receiptNumber by remember(existing) { mutableStateOf(existing?.receiptNumber ?: "") }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
+    var attachmentId by remember(existing) { mutableStateOf(existing?.attachmentId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("অন্যান্য আয় যোগ করুন") },
+        title = { Text(if (existing == null) "অন্যান্য আয় যোগ করুন" else "অন্যান্য আয় সম্পাদনা") },
         text = {
             Column(
                 modifier = Modifier
@@ -553,22 +653,38 @@ fun AddIncomeDialog(
             Button(
                 onClick = {
                     val acc = selectedAccount ?: return@Button
-                    viewModel.addIncome(
-                        title = title,
-                        category = category,
-                        sourceName = sourceName,
-                        amount = amt,
-                        incomeDate = incomeDate,
-                        paymentMethod = paymentMethod.label,
-                        accountId = acc.id,
-                        receiptNumber = receiptNumber,
-                        attachmentId = attachmentId,
-                        notes = notes
-                    )
+                    if (existing == null) {
+                        viewModel.addIncome(
+                            title = title,
+                            category = category,
+                            sourceName = sourceName,
+                            amount = amt,
+                            incomeDate = incomeDate,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    } else {
+                        viewModel.updateIncome(
+                            existing = existing,
+                            title = title,
+                            category = category,
+                            sourceName = sourceName,
+                            amount = amt,
+                            incomeDate = incomeDate,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    }
                     onDismiss()
                 },
                 enabled = title.trim().length >= 2 && sourceName.trim().length >= 2 && amt > 0.0 && selectedAccount != null
-            ) { Text("আয় সংরক্ষণ") }
+            ) { Text(if (existing == null) "আয় সংরক্ষণ" else "হালনাগাদ করুন") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
@@ -585,10 +701,20 @@ fun AddEditExpenseDialog(
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
     var category by remember(existing) { mutableStateOf(existing?.categoryEnum() ?: ExpenseCategory.ESSENTIAL_CLUB) }
-    var amountStr by remember(existing) { mutableStateOf(existing?.amount?.toString() ?: "") }
+    var amountStr by remember(existing) {
+        mutableStateOf(
+            existing?.amount?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+        )
+    }
     var expenseDate by remember(existing) { mutableStateOf(existing?.expenseDate?.ifBlank { today } ?: today) }
     var description by remember(existing) { mutableStateOf(existing?.description ?: "") }
-    var paymentMethod by remember(existing) { mutableStateOf(PaymentMethodOption.CASH) }
+    var paymentMethod by remember(existing) {
+        mutableStateOf(
+            PaymentMethodOption.entries.firstOrNull {
+                it.label == existing?.paymentMethod || it.name == existing?.paymentMethod
+            } ?: PaymentMethodOption.CASH
+        )
+    }
     var selectedAccount by remember(existing) {
         mutableStateOf(state.accounts.firstOrNull { it.id == existing?.accountId } ?: state.accounts.firstOrNull())
     }
@@ -717,17 +843,27 @@ fun AddEditExpenseDialog(
 @Composable
 fun CreateAccountDialog(
     viewModel: ClubViewModel,
+    existing: ClubAccount? = null,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(AccountType.BANK_ACCOUNT) }
-    var bankName by remember { mutableStateOf("") }
-    var maskedNo by remember { mutableStateOf("") }
-    var openingStr by remember { mutableStateOf("0") }
+    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+    var type by remember(existing) { mutableStateOf(existing?.typeEnum() ?: AccountType.BANK_ACCOUNT) }
+    var bankName by remember(existing) { mutableStateOf(existing?.bankName ?: "") }
+    var maskedNo by remember(existing) { mutableStateOf(existing?.accountNumberMasked ?: "") }
+    var openingStr by remember(existing) {
+        mutableStateOf(
+            existing?.openingBalance?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "0"
+        )
+    }
+    var currentStr by remember(existing) {
+        mutableStateOf(
+            existing?.currentBalance?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "0"
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("নতুন ক্লাব হিসাব তৈরি করুন") },
+        title = { Text(if (existing == null) "নতুন ক্লাব হিসাব তৈরি করুন" else "ক্লাব হিসাব সম্পাদনা") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("হিসাবের নাম *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -746,17 +882,33 @@ fun CreateAccountDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (existing != null) {
+                    OutlinedTextField(
+                        value = currentStr,
+                        onValueChange = { currentStr = it },
+                        label = { Text("বর্তমান ব্যালেন্স") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
-            val opening = openingStr.toDoubleOrNull() ?: 0.0
+            val opening = openingStr.toDoubleOrNull()
+            val current = currentStr.toDoubleOrNull()
             Button(
                 onClick = {
-                    viewModel.createAccount(name, type, bankName, maskedNo, opening)
+                    val op = opening ?: 0.0
+                    if (existing == null) {
+                        viewModel.createAccount(name, type, bankName, maskedNo, op)
+                    } else {
+                        viewModel.updateAccount(existing, name, type, bankName, maskedNo, op, current ?: existing.currentBalance)
+                    }
                     onDismiss()
                 },
-                enabled = name.trim().length >= 2 && opening >= 0.0
-            ) { Text("তৈরি করুন") }
+                enabled = name.trim().length >= 2 && opening != null && opening >= 0.0 && (existing == null || current != null)
+            ) { Text(if (existing == null) "তৈরি করুন" else "হিসাব সংরক্ষণ") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
