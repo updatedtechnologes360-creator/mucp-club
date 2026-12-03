@@ -48,24 +48,26 @@ import com.example.model.AccountType
 import com.example.model.ClubPermission
 import com.example.model.ExpenseStatus
 import com.example.model.HumanitarianStatus
+import com.example.model.MonthlyDuesStanding
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.viewmodel.ClubDashboardState
 import com.example.ui.viewmodel.formatCurrency
 
 private enum class ReportKind(val title: String) {
-    MONTHLY_INCOME("1. Monthly Income"),
-    MONTHLY_EXPENSE("2. Monthly Expense"),
-    MONTHLY_BALANCE("3. Monthly Balance"),
-    YEARLY_FINANCIAL("4. Yearly Financial"),
-    MEMBER_CONTRIBUTION("5. Member Contribution"),
-    DONATION("6. Donation Report"),
-    HUMANITARIAN("7. Humanitarian Assistance"),
-    CASH("8. Cash Report"),
-    BANK("9. Bank Report"),
-    EXPENSE_CATEGORY("10. Expense Category"),
-    PENDING_APPROVAL("11. Pending Approval"),
-    MEMBER_ACTIVITY("12. Member Activity")
+    MONTHLY_INCOME("১. মাসিক আয়"),
+    MONTHLY_EXPENSE("২. মাসিক ব্যয়"),
+    MONTHLY_BALANCE("৩. মাসিক ব্যালেন্স"),
+    YEARLY_FINANCIAL("৪. বাৎসরিক হিসাব"),
+    MEMBER_CONTRIBUTION("৫. সদস্য চাঁদা রশিদ"),
+    DONATION("৬. ডোনেশন রিপোর্ট"),
+    HUMANITARIAN("৭. মানবিক সহায়তা"),
+    CASH("৮. ক্যাশ রিপোর্ট"),
+    BANK("৯. ব্যাংক রিপোর্ট"),
+    EXPENSE_CATEGORY("১০. খাতভিত্তিক ব্যয়"),
+    PENDING_APPROVAL("১১. অনুমোদন অপেক্ষমাণ"),
+    MEMBER_ACTIVITY("১২. কার্যক্রম ও অডিট"),
+    MONTHLY_DUES_ADVANCE("১৩. মাসিক চাঁদা বকেয়া ও অগ্রিম")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,8 +85,8 @@ fun ReportsScreen(
         Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
             EmptyStateCard(
                 icon = Icons.Rounded.Assessment,
-                title = "Reports Access Restricted",
-                message = "Ask a Club Administrator to enable 'View Reports' permission on your account."
+                title = "রিপোর্ট দেখার অনুমতি নেই",
+                message = "রিপোর্ট দেখার জন্য ক্লাব অ্যাডমিনকে আপনার অ্যাকাউন্টে 'রিপোর্ট দেখা' অনুমতি চালু করতে বলুন।"
             )
         }
         return
@@ -122,8 +124,8 @@ fun ReportsScreen(
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Financial & Governance Reports", style = MaterialTheme.typography.titleLarge)
-                    Text("Select any of the 12 official club reports with filters, A4 PDF print, Excel CSV, and sharing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("আর্থিক ও প্রশাসনিক রিপোর্ট", style = MaterialTheme.typography.titleLarge)
+                    Text("১৩টি অফিসিয়াল ক্লাব রিপোর্ট — ফিল্টার, A4 PDF প্রিন্ট, Excel CSV এবং শেয়ারিং সুবিধা।", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ReportKind.entries.forEach { kind ->
@@ -140,14 +142,14 @@ fun ReportsScreen(
                         OutlinedTextField(
                             value = monthFilter,
                             onValueChange = { monthFilter = it },
-                            label = { Text("Month (YYYY-MM)") },
+                            label = { Text("মাস (YYYY-MM)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = yearFilter,
                             onValueChange = { yearFilter = it },
-                            label = { Text("Year (YYYY)") },
+                            label = { Text("বছর (YYYY)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -156,7 +158,7 @@ fun ReportsScreen(
                         OutlinedTextField(
                             value = dateFrom,
                             onValueChange = { dateFrom = it },
-                            label = { Text("From Date") },
+                            label = { Text("শুরুর তারিখ") },
                             placeholder = { Text("YYYY-MM-DD") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -164,7 +166,7 @@ fun ReportsScreen(
                         OutlinedTextField(
                             value = dateTo,
                             onValueChange = { dateTo = it },
-                            label = { Text("To Date") },
+                            label = { Text("শেষ তারিখ") },
                             placeholder = { Text("YYYY-MM-DD") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -174,14 +176,14 @@ fun ReportsScreen(
                         OutlinedTextField(
                             value = categoryFilter,
                             onValueChange = { categoryFilter = it },
-                            label = { Text("Category Filter") },
+                            label = { Text("খাত ফিল্টার") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = memberFilter,
                             onValueChange = { memberFilter = it },
-                            label = { Text("Member / Donor Filter") },
+                            label = { Text("সদস্য / দাতা ফিল্টার") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -198,7 +200,7 @@ fun ReportsScreen(
                             ) {
                                 Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Export / Share PDF")
+                                Text("PDF শেয়ার")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -209,7 +211,7 @@ fun ReportsScreen(
                             ) {
                                 Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Print A4")
+                                Text("A4 প্রিন্ট")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -220,7 +222,7 @@ fun ReportsScreen(
                             ) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Export Excel CSV")
+                                Text("Excel CSV")
                             }
                         }
                     }
@@ -244,7 +246,7 @@ fun ReportsScreen(
         }
 
         if (reportTable.rows.isEmpty()) {
-            item { EmptyStateCard(Icons.Rounded.Share, "No Rows Match Filters", "Adjust month, year, category, or date range to inspect records.") }
+            item { EmptyStateCard(Icons.Rounded.Share, "ফিল্টার অনুযায়ী কোনো তথ্য নেই", "মাস, বছর, খাত বা তারিখ পরিবর্তন করে দেখুন।") }
         } else {
             itemsIndexed(reportTable.rows) { idx, row ->
                 Row(
@@ -265,7 +267,7 @@ fun ReportsScreen(
             item {
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Report Summary", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("রিপোর্ট সারসংক্ষেপ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         reportTable.summaryLines.forEach { (k, v) ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(k, style = MaterialTheme.typography.bodySmall)
@@ -308,7 +310,7 @@ private fun buildReportTable(
                     (memberFilter.isBlank() || it.memberName.lowercase().contains(memberFilter))
             }.forEach {
                 total += it.amount
-                rows.add(listOf(it.paymentDate, "Contribution", it.memberName, it.receiptNumber, fmt(it.amount)))
+                rows.add(listOf(it.paymentDate, "চাঁদা", it.memberName, it.receiptNumber, fmt(it.amount)))
             }
             state.donations.filter {
                 matchDate(it.donationDate, monthFilter, dateFrom, dateTo) &&
@@ -326,11 +328,11 @@ private fun buildReportTable(
                 rows.add(listOf(it.incomeDate, it.category, it.sourceName, it.receiptNumber, fmt(it.amount)))
             }
             ReportTable(
-                title = "Monthly Income Report",
-                subtitle = "Period: ${monthFilter.ifBlank { "All Months" }}",
-                columns = listOf("Date", "Type", "Source / Member", "Receipt", "Amount"),
+                title = "মাসিক আয় রিপোর্ট",
+                subtitle = "সময়কাল: ${monthFilter.ifBlank { "সকল মাস" }}",
+                columns = listOf("তারিখ", "ধরন", "সদস্য / উৎস", "রশিদ", "পরিমাণ"),
                 rows = rows.sortedByDescending { it.firstOrNull() ?: "" },
-                summaryLines = listOf("Total Monthly Income" to fmt(total), "Entries" to rows.size.toString())
+                summaryLines = listOf("মোট মাসিক আয়" to fmt(total), "মোট এন্ট্রি" to rows.size.toString())
             )
         }
 
@@ -342,11 +344,11 @@ private fun buildReportTable(
             }
             val total = exps.sumOf { it.amount }
             ReportTable(
-                title = "Monthly Expense Report",
-                subtitle = "Approved Expenses • ${monthFilter.ifBlank { "All Months" }}",
-                columns = listOf("Date", "Code", "Title", "Category", "Amount"),
+                title = "মাসিক ব্যয় রিপোর্ট",
+                subtitle = "অনুমোদিত ব্যয় • ${monthFilter.ifBlank { "সকল মাস" }}",
+                columns = listOf("তারিখ", "কোড", "শিরোনাম", "খাত", "পরিমাণ"),
                 rows = exps.map { listOf(it.expenseDate, it.expenseCode, it.title, it.categoryEnum().label, fmt(it.amount)) },
-                summaryLines = listOf("Total Approved Expenses" to fmt(total), "Entries" to exps.size.toString())
+                summaryLines = listOf("মোট অনুমোদিত ব্যয়" to fmt(total), "মোট এন্ট্রি" to exps.size.toString())
             )
         }
 
@@ -357,15 +359,15 @@ private fun buildReportTable(
             val exp = state.expenses.filter { it.statusEnum() == ExpenseStatus.APPROVED && matchDate(it.expenseDate, monthFilter, dateFrom, dateTo) }.sumOf { it.amount } +
                 state.humanitarianCases.filter { it.statusEnum() in listOf(HumanitarianStatus.APPROVED, HumanitarianStatus.DISBURSED) && matchDate(it.assistanceDate, monthFilter, dateFrom, dateTo) }.sumOf { it.amount }
             ReportTable(
-                title = "Monthly Balance Report",
-                subtitle = "Period: ${monthFilter.ifBlank { "All" }}",
-                columns = listOf("Account", "Type", "Opening", "Current Balance"),
+                title = "মাসিক ব্যালেন্স রিপোর্ট",
+                subtitle = "সময়কাল: ${monthFilter.ifBlank { "সব" }}",
+                columns = listOf("অ্যাকাউন্ট", "ধরন", "প্রারম্ভিক", "বর্তমান স্থিতি"),
                 rows = state.accounts.map { listOf(it.name, it.typeEnum().label, fmt(it.openingBalance), fmt(it.currentBalance)) },
                 summaryLines = listOf(
-                    "Period Income" to fmt(inc),
-                    "Period Expenses & Aid" to fmt(exp),
-                    "Period Net Surplus/Deficit" to fmt(inc - exp),
-                    "Combined Club Balance" to fmt(state.totalClubBalance)
+                    "নির্বাচিত সময়ে আয়" to fmt(inc),
+                    "নির্বাচিত সময়ে ব্যয় ও সহায়তা" to fmt(exp),
+                    "নিট উদ্বৃত্ত / ঘাটতি" to fmt(inc - exp),
+                    "মোট ক্লাব ব্যালেন্স" to fmt(state.totalClubBalance)
                 )
             )
         }
@@ -378,11 +380,11 @@ private fun buildReportTable(
             val yrInc = state.monthlySeries.sumOf { it.income }
             val yrExp = state.monthlySeries.sumOf { it.expense }
             ReportTable(
-                title = "Yearly Financial Report ($y)",
-                subtitle = "12-Month Breakdown",
-                columns = listOf("Month", "Income", "Expenses", "Net"),
+                title = "বাৎসরিক আর্থিক রিপোর্ট ($y)",
+                subtitle = "১২ মাসের আয়-ব্যয় বিশ্লেষণ",
+                columns = listOf("মাস", "আয়", "ব্যয়", "নিট"),
                 rows = rows,
-                summaryLines = listOf("Yearly Income" to fmt(yrInc), "Yearly Expenses" to fmt(yrExp), "Yearly Net" to fmt(yrInc - yrExp))
+                summaryLines = listOf("বাৎসরিক আয়" to fmt(yrInc), "বাৎসরিক ব্যয়" to fmt(yrExp), "বাৎসরিক নিট" to fmt(yrInc - yrExp))
             )
         }
 
@@ -392,11 +394,11 @@ private fun buildReportTable(
                     (memberFilter.isBlank() || it.memberName.lowercase().contains(memberFilter) || it.memberCode.lowercase().contains(memberFilter))
             }
             ReportTable(
-                title = "Member Contribution Report",
-                subtitle = "Filter: ${monthFilter.ifBlank { yearFilter.ifBlank { "All" } }}",
-                columns = listOf("Code", "Member", "Period", "Date", "Receipt", "Amount"),
+                title = "সদস্য চাঁদা আদায় রিপোর্ট",
+                subtitle = "ফিল্টার: ${monthFilter.ifBlank { yearFilter.ifBlank { "সকল সময়" } }}",
+                columns = listOf("কোড", "সদস্য", "মাস", "তারিখ", "রশিদ", "পরিমাণ"),
                 rows = items.map { listOf(it.memberCode, it.memberName, it.periodKey, it.paymentDate, it.receiptNumber, fmt(it.amount)) },
-                summaryLines = listOf("Total Contributions" to fmt(items.sumOf { it.amount }), "Total Receipts" to items.size.toString())
+                summaryLines = listOf("মোট আদায়কৃত চাঁদা" to fmt(items.sumOf { it.amount }), "মোট রশিদ" to items.size.toString())
             )
         }
 
@@ -407,11 +409,11 @@ private fun buildReportTable(
                     (memberFilter.isBlank() || it.donorName.lowercase().contains(memberFilter))
             }
             ReportTable(
-                title = "Donation Report",
-                subtitle = "All Recorded Donations",
-                columns = listOf("Date", "Donor", "Category", "Purpose", "Receipt", "Amount"),
+                title = "ডোনেশন ও অনুদান রিপোর্ট",
+                subtitle = "সকল নথিভুক্ত ডোনেশন",
+                columns = listOf("তারিখ", "দাতা", "ধরন", "উদ্দেশ্য", "রশিদ", "পরিমাণ"),
                 rows = items.map { listOf(it.donationDate, it.donorName, it.categoryEnum().label, it.purpose, it.receiptNumber, fmt(it.amount)) },
-                summaryLines = listOf("Total Donations" to fmt(items.sumOf { it.amount }), "Donations Count" to items.size.toString())
+                summaryLines = listOf("মোট ডোনেশন" to fmt(items.sumOf { it.amount }), "মোট সংখ্যা" to items.size.toString())
             )
         }
 
@@ -421,11 +423,11 @@ private fun buildReportTable(
                     (categoryFilter.isBlank() || it.categoryEnum().label.lowercase().contains(categoryFilter))
             }
             ReportTable(
-                title = "Humanitarian Assistance Report",
-                subtitle = "Privacy-redacted public summary (beneficiary PII excluded)",
-                columns = listOf("Code", "Date", "Title", "Category", "Status", "Amount"),
+                title = "মানবিক সহায়তা রিপোর্ট",
+                subtitle = "উপকারভোগীর ব্যক্তিগত তথ্য গোপন রেখে প্রস্তুত সারসংক্ষেপ",
+                columns = listOf("কোড", "তারিখ", "শিরোনাম", "খাত", "অবস্থা", "পরিমাণ"),
                 rows = items.map { listOf(it.caseCode, it.assistanceDate, it.title, it.categoryEnum().label, it.statusEnum().label, fmt(it.amount)) },
-                summaryLines = listOf("Approved/Disbursed Aid" to fmt(state.totalHumanitarianAssistance), "Cases" to items.size.toString())
+                summaryLines = listOf("অনুমোদিত / বিতরণকৃত সহায়তা" to fmt(state.totalHumanitarianAssistance), "মোট কেস" to items.size.toString())
             )
         }
 
@@ -434,11 +436,11 @@ private fun buildReportTable(
             val cashIds = cashAccounts.map { it.id }.toSet()
             val rows = buildAccountActivityRows(state, cashIds, currency)
             ReportTable(
-                title = "Cash Report",
-                subtitle = cashAccounts.joinToString(", ") { it.name }.ifBlank { "Club Cash" },
-                columns = listOf("Date", "Type", "Details", "Amount"),
+                title = "ক্যাশ লেনদেন রিপোর্ট",
+                subtitle = cashAccounts.joinToString(", ") { it.name }.ifBlank { "ক্লাব ক্যাশ" },
+                columns = listOf("তারিখ", "ধরন", "বিবরণ", "পরিমাণ"),
                 rows = rows,
-                summaryLines = listOf("Total Club Cash Balance" to fmt(cashAccounts.sumOf { it.currentBalance }))
+                summaryLines = listOf("মোট ক্যাশ ব্যালেন্স" to fmt(cashAccounts.sumOf { it.currentBalance }))
             )
         }
 
@@ -447,33 +449,33 @@ private fun buildReportTable(
             val bankIds = bankAccounts.map { it.id }.toSet()
             val rows = buildAccountActivityRows(state, bankIds, currency)
             ReportTable(
-                title = "Bank Report",
-                subtitle = bankAccounts.joinToString(", ") { it.name }.ifBlank { "Bank Accounts" },
-                columns = listOf("Date", "Type", "Details", "Amount"),
+                title = "ব্যাংক লেনদেন রিপোর্ট",
+                subtitle = bankAccounts.joinToString(", ") { it.name }.ifBlank { "ব্যাংক অ্যাকাউন্ট" },
+                columns = listOf("তারিখ", "ধরন", "বিবরণ", "পরিমাণ"),
                 rows = rows,
-                summaryLines = listOf("Total Bank Balance" to fmt(bankAccounts.sumOf { it.currentBalance }))
+                summaryLines = listOf("মোট ব্যাংক ব্যালেন্স" to fmt(bankAccounts.sumOf { it.currentBalance }))
             )
         }
 
         ReportKind.EXPENSE_CATEGORY -> {
             val breakdown = state.expenseByCategory.entries.sortedByDescending { it.value }
             ReportTable(
-                title = "Expense Category Report",
-                subtitle = "Approved Expenses + Humanitarian Aid",
-                columns = listOf("Category", "Amount"),
+                title = "খাতভিত্তিক ব্যয় রিপোর্ট",
+                subtitle = "অনুমোদিত ব্যয় ও মানবিক সহায়তা",
+                columns = listOf("ব্যয়ের খাত", "মোট পরিমাণ"),
                 rows = breakdown.map { listOf(it.key.label, fmt(it.value)) },
-                summaryLines = listOf("Combined Expenses" to fmt(breakdown.sumOf { it.value }))
+                summaryLines = listOf("সর্বমোট ব্যয়" to fmt(breakdown.sumOf { it.value }))
             )
         }
 
         ReportKind.PENDING_APPROVAL -> {
             val pending = state.expenses.filter { it.statusEnum() in listOf(ExpenseStatus.PENDING, ExpenseStatus.PARTIALLY_APPROVED) }
             ReportTable(
-                title = "Pending Approval Report",
-                subtitle = "${pending.size} expenses awaiting officer sign-off",
-                columns = listOf("Code", "Date", "Title", "Submitted By", "Progress", "Amount"),
+                title = "অনুমোদন অপেক্ষমাণ ব্যয় রিপোর্ট",
+                subtitle = "${pending.size}টি ব্যয় কর্মকর্তাদের অনুমোদনের অপেক্ষায়",
+                columns = listOf("কোড", "তারিখ", "শিরোনাম", "দাখিলকারী", "অগ্রগতি", "পরিমাণ"),
                 rows = pending.map { listOf(it.expenseCode, it.expenseDate, it.title, it.submittedByName, "${it.approverUids.size}/${it.requiredApprovals}", fmt(it.amount)) },
-                summaryLines = listOf("Total Pending Amount" to fmt(pending.sumOf { it.amount }))
+                summaryLines = listOf("অপেক্ষমাণ মোট ব্যয়" to fmt(pending.sumOf { it.amount }))
             )
         }
 
@@ -482,11 +484,54 @@ private fun buildReportTable(
                 memberFilter.isBlank() || it.actorName.lowercase().contains(memberFilter) || it.changesSummary.lowercase().contains(memberFilter)
             }
             ReportTable(
-                title = "Member & Officer Activity Report",
-                subtitle = "Immutable Audit Trail (${items.size} events)",
-                columns = listOf("Actor", "Role", "Action", "Summary"),
+                title = "সদস্য ও কর্মকর্তা কার্যক্রম (অডিট লগ)",
+                subtitle = "অপরিবর্তনীয় অডিট ট্রেইল (${items.size}টি রেকর্ড)",
+                columns = listOf("ব্যবহারকারী", "পদবি", "কার্যক্রম", "সারসংক্ষেপ"),
                 rows = items.take(80).map { listOf(it.actorName, it.actorRole, it.action, it.changesSummary) },
-                summaryLines = listOf("Audit Events Logged" to items.size.toString())
+                summaryLines = listOf("মোট অডিট ইভেন্ট" to items.size.toString())
+            )
+        }
+
+        ReportKind.MONTHLY_DUES_ADVANCE -> {
+            val statuses = state.memberDuesStatuses.filter { s ->
+                memberFilter.isBlank() ||
+                    s.member.fullName.lowercase().contains(memberFilter) ||
+                    s.member.memberCode.lowercase().contains(memberFilter) ||
+                    s.member.bloodGroup.lowercase().contains(memberFilter)
+            }
+            val dueMembers = statuses.count { it.dueMonthKeys.isNotEmpty() }
+            val advanceMembers = statuses.count { it.advanceMonthKeys.isNotEmpty() }
+            val totalDue = statuses.sumOf { it.dueAmount }
+            val totalAdvance = statuses.sumOf { it.advanceAmount }
+            ReportTable(
+                title = "মাসিক চাঁদা বকেয়া ও অগ্রিম রিপোর্ট",
+                subtitle = "সদস্যভিত্তিক বাকি মাস, বকেয়া টাকা ও অগ্রিম জমার হিসাব (${state.currentMonthKey})",
+                columns = listOf("কোড", "সদস্যের নাম", "রক্ত", "অবস্থা", "বাকি মাস", "বকেয়া", "অগ্রিম মাস", "অগ্রিম"),
+                rows = statuses.map { s ->
+                    val statusLabel = when (s.standing) {
+                        MonthlyDuesStanding.DUE -> "বাকি আছে"
+                        MonthlyDuesStanding.ADVANCE -> "অগ্রিম"
+                        MonthlyDuesStanding.UP_TO_DATE -> "পরিশোধিত"
+                        MonthlyDuesStanding.INACTIVE -> "নিষ্ক্রিয়"
+                    }
+                    listOf(
+                        s.member.memberCode,
+                        s.member.fullName,
+                        s.member.bloodGroup.ifBlank { "—" },
+                        statusLabel,
+                        "${s.dueMonthKeys.size} মাস",
+                        fmt(s.dueAmount),
+                        "${s.advanceMonthKeys.size} মাস",
+                        fmt(s.advanceAmount)
+                    )
+                },
+                summaryLines = listOf(
+                    "মোট সক্রিয় সদস্য" to statuses.size.toString(),
+                    "বাকি আছে (সদস্য)" to "$dueMembers জন",
+                    "মোট বকেয়া টাকা" to fmt(totalDue),
+                    "অগ্রিম দিয়েছেন (সদস্য)" to "$advanceMembers জন",
+                    "মোট অগ্রিম টাকা" to fmt(totalAdvance)
+                )
             )
         }
     }
@@ -500,20 +545,20 @@ private fun buildAccountActivityRows(
     fun fmt(v: Double) = formatCurrency(v, currency)
     val rows = mutableListOf<List<String>>()
     state.contributions.filter { it.accountId in accountIds }.forEach {
-        rows.add(listOf(it.paymentDate, "IN • Contribution", "${it.memberName} (${it.receiptNumber})", "+${fmt(it.amount)}"))
+        rows.add(listOf(it.paymentDate, "আয় • চাঁদা", "${it.memberName} (${it.receiptNumber})", "+${fmt(it.amount)}"))
     }
     state.donations.filter { it.accountId in accountIds }.forEach {
-        rows.add(listOf(it.donationDate, "IN • Donation", "${it.donorName} (${it.receiptNumber})", "+${fmt(it.amount)}"))
+        rows.add(listOf(it.donationDate, "আয় • ডোনেশন", "${it.donorName} (${it.receiptNumber})", "+${fmt(it.amount)}"))
     }
     state.incomes.filter { it.accountId in accountIds }.forEach {
-        rows.add(listOf(it.incomeDate, "IN • Income", it.title, "+${fmt(it.amount)}"))
+        rows.add(listOf(it.incomeDate, "আয় • অন্যান্য", it.title, "+${fmt(it.amount)}"))
     }
     state.expenses.filter { it.statusEnum() == ExpenseStatus.APPROVED && it.accountId in accountIds }.forEach {
-        rows.add(listOf(it.expenseDate, "OUT • Expense", "${it.title} (${it.expenseCode})", "-${fmt(it.amount)}"))
+        rows.add(listOf(it.expenseDate, "ব্যয় • অনুমোদিত", "${it.title} (${it.expenseCode})", "-${fmt(it.amount)}"))
     }
     state.transfers.filter { it.fromAccountId in accountIds || it.toAccountId in accountIds }.forEach {
         val sign = if (it.toAccountId in accountIds) "+" else "-"
-        rows.add(listOf(it.transferDate, "TRANSFER", "${it.fromAccountName} -> ${it.toAccountName}", "$sign${fmt(it.amount)}"))
+        rows.add(listOf(it.transferDate, "ট্রান্সফার", "${it.fromAccountName} -> ${it.toAccountName}", "$sign${fmt(it.amount)}"))
     }
     return rows.sortedByDescending { it.firstOrNull() ?: "" }
 }

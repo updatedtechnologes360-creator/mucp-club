@@ -128,6 +128,10 @@ service cloud.firestore {
              data.village is string && data.village.size() <= 100 &&
              data.country is string && data.country.size() <= 80 &&
              data.joiningDate is string && data.joiningDate.size() >= 4 && data.joiningDate.size() <= 32 &&
+             (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 16)) &&
+             (!('clubDesignation' in data) || (data.clubDesignation is string && data.clubDesignation.size() <= 80)) &&
+             (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 80)) &&
+             (!('fatherOrSpouseName' in data) || (data.fatherOrSpouseName is string && data.fatherOrSpouseName.size() <= 100)) &&
              (!('photoAttachmentId' in data) || (data.photoAttachmentId is string && data.photoAttachmentId.size() <= 128)) &&
              (!('linkedUserUid' in data) || (data.linkedUserUid is string && data.linkedUserUid.size() <= 128)) &&
              data.createdByUid is string && data.createdByUid.size() <= 128 &&
@@ -140,6 +144,8 @@ service cloud.firestore {
              data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
              (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
              (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 40)) &&
+             (!('emergencyContact' in data) || (data.emergencyContact is string && data.emergencyContact.size() <= 60)) &&
+             (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 32)) &&
              (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
              (!('linkedUserUid' in data) || (data.linkedUserUid is string && data.linkedUserUid.size() <= 128)) &&
@@ -386,13 +392,13 @@ service cloud.firestore {
                        isValidMember(incoming()) &&
                        incoming().createdByUid == request.auth.uid &&
                        incoming().keys().hasAll(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'createdByUid', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'photoAttachmentId', 'linkedUserUid', 'createdByUid', 'createdAt', 'updatedAt']);
+                       incoming().keys().hasOnly(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'createdByUid', 'createdAt', 'updatedAt']);
       allow update: if isSignedIn() && isValidId(memberId) && hasPermission('manageMembers') &&
                        isValidMember(incoming()) &&
                        incoming().clubId == existing().clubId &&
                        incoming().createdByUid == existing().createdByUid &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'photoAttachmentId', 'linkedUserUid', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'bloodGroup', 'clubDesignation', 'occupation', 'fatherOrSpouseName', 'photoAttachmentId', 'linkedUserUid', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(memberId) && hasPermission('deleteRecords') && hasPermission('manageMembers');
 
       // Split Collection PII: private phone, WhatsApp, address, notes

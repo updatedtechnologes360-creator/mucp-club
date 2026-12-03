@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -13,14 +15,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.model.AccountType
@@ -30,10 +35,14 @@ import com.example.model.ContributionType
 import com.example.model.DonationCategory
 import com.example.model.ExpenseCategory
 import com.example.model.ExpenseRecord
+import com.example.model.MonthlyDuesCalculator
 import com.example.model.PaymentMethodOption
 import com.example.ui.components.AttachmentPickerRow
+import com.example.ui.theme.Emerald700
+import com.example.ui.theme.RoseError
 import com.example.ui.viewmodel.ClubDashboardState
 import com.example.ui.viewmodel.ClubViewModel
+import com.example.ui.viewmodel.formatCurrency
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,8 +59,9 @@ fun AddContributionDialog(
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     var selectedMember by remember { mutableStateOf(preselectedMember ?: state.members.firstOrNull()) }
     var type by remember { mutableStateOf(ContributionType.MONTHLY) }
-    var periodKey by remember { mutableStateOf(defaultPeriodKey) }
-    var amountStr by remember {
+    var customPeriodKey by remember { mutableStateOf(defaultPeriodKey) }
+    var selectedPeriods by remember { mutableStateOf<Set<String>>(setOf(defaultPeriodKey)) }
+    var amountPerPeriodStr by remember {
         mutableStateOf(
             if (state.config.monthlyFeeDefault > 0) state.config.monthlyFeeDefault.toInt().toString() else "500"
         )
@@ -63,9 +73,39 @@ fun AddContributionDialog(
     var notes by remember { mutableStateOf("") }
     var attachmentId by remember { mutableStateOf<String?>(null) }
 
+    val memberStatus = remember(selectedMember, state.memberDuesStatuses, state.contributions, state.config.monthlyFeeDefault, state.currentMonthKey) {
+        selectedMember?.let { mem ->
+            state.memberDuesStatuses.firstOrNull { it.member.id == mem.id }
+                ?: MonthlyDuesCalculator.calculateForMember(mem, state.contributions, state.config.monthlyFeeDefault, state.currentMonthKey)
+        }
+    }
+
+    LaunchedEffect(selectedMember?.id, type) {
+        if (type == ContributionType.MONTHLY && memberStatus != null) {
+            val defaultChoice = memberStatus.dueMonthKeys.firstOrNull()
+                ?: if (state.currentMonthKey !in memberStatus.paidMonthKeys) state.currentMonthKey
+                else MonthlyDuesCalculator.nextMonthsKeys(state.currentMonthKey, 1).firstOrNull()
+                ?: state.currentMonthKey
+            selectedPeriods = setOf(defaultChoice)
+        }
+    }
+
+    val advanceCandidates = remember(state.currentMonthKey) {
+        MonthlyDuesCalculator.nextMonthsKeys(state.currentMonthKey, 6)
+    }
+
+    val selectableMonthlyPeriods = remember(memberStatus, state.currentMonthKey, advanceCandidates) {
+        val dueList = memberStatus?.dueMonthKeys.orEmpty()
+        val combined = linkedSetOf<String>()
+        combined.addAll(dueList)
+        combined.add(state.currentMonthKey)
+        combined.addAll(advanceCandidates)
+        combined.toList()
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record Membership Contribution") },
+        title = { Text("সদস্যের চাঁদা আদায়") },
         text = {
             Column(
                 modifier = Modifier
@@ -73,9 +113,9 @@ fun AddContributionDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Select Member *", style = MaterialTheme.typography.labelMedium)
+                Text("সদস্য নির্বাচন করুন *", style = MaterialTheme.typography.labelMedium)
                 if (state.members.isEmpty()) {
-                    Text("Please add at least one member first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text("প্রথমে অন্তত একজন সদস্য যোগ করুন।", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.members.take(45).forEach { m ->
@@ -87,7 +127,45 @@ fun AddContributionDialog(
                         }
                     }
                 }
-                Text("Contribution Type", style = MaterialTheme.typography.labelMedium)
+
+                if (memberStatus != null && type == ContributionType.MONTHLY) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = when {
+                                    memberStatus.dueMonthKeys.isNotEmpty() ->
+                                        "বাকি: ${MonthlyDuesCalculator.toBanglaDigits(memberStatus.dueMonthKeys.size.toString())} মাস (${formatCurrency(memberStatus.dueAmount, state.config.currencySymbol)})"
+                                    memberStatus.advanceMonthKeys.isNotEmpty() ->
+                                        "অগ্রিম পরিশোধিত: ${MonthlyDuesCalculator.toBanglaDigits(memberStatus.advanceMonthKeys.size.toString())} মাস (${formatCurrency(memberStatus.advanceAmount, state.config.currencySymbol)})"
+                                    else -> "চলতি মাস পর্যন্ত সকল চাঁদা পরিশোধিত"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (memberStatus.dueMonthKeys.isNotEmpty()) RoseError else Emerald700,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (memberStatus.dueMonthKeys.isNotEmpty()) {
+                                Text(
+                                    "বকেয়া: ${memberStatus.dueMonthKeys.joinToString(", ") { MonthlyDuesCalculator.formatMonthLabel(it) }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RoseError
+                                )
+                            }
+                            if (memberStatus.advanceMonthKeys.isNotEmpty()) {
+                                Text(
+                                    "অগ্রিম: ${memberStatus.advanceMonthKeys.joinToString(", ") { MonthlyDuesCalculator.formatMonthLabel(it) }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Emerald700
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text("চাঁদার ধরন", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContributionType.entries.forEach { t ->
                         FilterChip(
@@ -95,36 +173,94 @@ fun AddContributionDialog(
                             onClick = {
                                 type = t
                                 if (t == ContributionType.ANNUAL) {
-                                    periodKey = state.currentYearKey
-                                    amountStr = state.config.annualFeeDefault.toInt().toString()
+                                    customPeriodKey = state.currentYearKey
+                                    amountPerPeriodStr = state.config.annualFeeDefault.toInt().toString()
                                 } else {
-                                    periodKey = state.currentMonthKey
-                                    amountStr = state.config.monthlyFeeDefault.toInt().toString()
+                                    customPeriodKey = state.currentMonthKey
+                                    amountPerPeriodStr = state.config.monthlyFeeDefault.toInt().toString()
                                 }
                             },
                             label = { Text(t.label) }
                         )
                     }
                 }
+
+                if (type == ContributionType.MONTHLY) {
+                    Text("বকেয়া / চলতি / অগ্রিম মাস নির্বাচন করুন (একাধিক বাছাই করা যাবে):", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        selectableMonthlyPeriods.forEach { ym ->
+                            val alreadyPaid = memberStatus?.paidMonthKeys?.contains(ym) == true
+                            val isDue = memberStatus?.dueMonthKeys?.contains(ym) == true
+                            val isAdvance = ym > state.currentMonthKey
+                            val suffix = when {
+                                alreadyPaid -> " ✓"
+                                isDue -> " (বাকি)"
+                                isAdvance -> " (অগ্রিম)"
+                                else -> " (চলতি)"
+                            }
+                            val picked = ym in selectedPeriods
+                            FilterChip(
+                                selected = picked,
+                                enabled = !alreadyPaid,
+                                onClick = {
+                                    selectedPeriods = if (picked) selectedPeriods - ym else selectedPeriods + ym
+                                },
+                                label = { Text("${MonthlyDuesCalculator.formatMonthLabel(ym)}$suffix") }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = customPeriodKey,
+                        onValueChange = { customPeriodKey = it },
+                        label = { Text("অন্য কোনো নির্দিষ্ট মাস (ঐচ্ছিক, YYYY-MM)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = customPeriodKey,
+                        onValueChange = { customPeriodKey = it },
+                        label = { Text("বছর (YYYY) *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 OutlinedTextField(
-                    value = periodKey,
-                    onValueChange = { periodKey = it },
-                    label = { Text("Period (YYYY-MM or YYYY) *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = amountStr,
-                    onValueChange = { amountStr = it },
-                    label = { Text("Amount (${state.config.currencySymbol}) *") },
+                    value = amountPerPeriodStr,
+                    onValueChange = { amountPerPeriodStr = it },
+                    label = {
+                        Text(
+                            if (type == ContributionType.MONTHLY) "প্রতি মাসের পরিমাণ (${state.config.currencySymbol}) *"
+                            else "বার্ষিক পরিমাণ (${state.config.currencySymbol}) *"
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val unitAmt = amountPerPeriodStr.toDoubleOrNull() ?: 0.0
+                val effectivePeriods = if (type == ContributionType.MONTHLY) {
+                    if (selectedPeriods.isNotEmpty()) selectedPeriods.sorted()
+                    else listOfNotNull(customPeriodKey.trim().takeIf { it.isNotEmpty() })
+                } else {
+                    listOfNotNull(customPeriodKey.trim().takeIf { it.isNotEmpty() })
+                }
+
+                if (effectivePeriods.isNotEmpty() && unitAmt > 0.0) {
+                    Text(
+                        "নির্বাচিত সময়: ${MonthlyDuesCalculator.toBanglaDigits(effectivePeriods.size.toString())}টি • মোট জমা: ${formatCurrency(unitAmt * effectivePeriods.size, state.config.currencySymbol)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
                 OutlinedTextField(
                     value = paymentDate,
                     onValueChange = { paymentDate = it },
-                    label = { Text("Payment Date (YYYY-MM-DD)") },
+                    label = { Text("জমার তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -133,43 +269,66 @@ fun AddContributionDialog(
                 OutlinedTextField(
                     value = receiptNumber,
                     onValueChange = { receiptNumber = it },
-                    label = { Text("Receipt Number (auto if blank)") },
+                    label = { Text("রশিদ নম্বর (খালি রাখলে স্বয়ংক্রিয় তৈরি হবে)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes") },
+                    label = { Text("নোট / মন্তব্য") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AttachmentPickerRow("CONTRIBUTION", viewModel, attachmentId) { attachmentId = it }
             }
         },
         confirmButton = {
-            val amount = amountStr.toDoubleOrNull() ?: 0.0
+            val amount = amountPerPeriodStr.toDoubleOrNull() ?: 0.0
+            val periodsToSave = if (type == ContributionType.MONTHLY) {
+                val base = selectedPeriods.toMutableSet()
+                val custom = customPeriodKey.trim()
+                if (base.isEmpty() && custom.isNotBlank()) base.add(custom)
+                base.sorted()
+            } else {
+                listOfNotNull(customPeriodKey.trim().takeIf { it.isNotBlank() })
+            }
             Button(
                 onClick = {
                     val m = selectedMember ?: return@Button
                     val acc = selectedAccount ?: return@Button
-                    viewModel.addContribution(
-                        member = m,
-                        contributionType = type.name,
-                        periodKey = periodKey,
-                        amount = amount,
-                        paymentDate = paymentDate,
-                        paymentMethod = paymentMethod.label,
-                        accountId = acc.id,
-                        receiptNumber = receiptNumber,
-                        attachmentId = attachmentId,
-                        notes = notes
-                    )
+                    if (periodsToSave.size > 1) {
+                        viewModel.addContributionsForPeriods(
+                            member = m,
+                            contributionType = type.name,
+                            periodKeys = periodsToSave,
+                            amountPerPeriod = amount,
+                            paymentDate = paymentDate,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    } else {
+                        viewModel.addContribution(
+                            member = m,
+                            contributionType = type.name,
+                            periodKey = periodsToSave.first(),
+                            amount = amount,
+                            paymentDate = paymentDate,
+                            paymentMethod = paymentMethod.label,
+                            accountId = acc.id,
+                            receiptNumber = receiptNumber,
+                            attachmentId = attachmentId,
+                            notes = notes
+                        )
+                    }
                     onDismiss()
                 },
-                enabled = selectedMember != null && selectedAccount != null && amount > 0.0 && periodKey.isNotBlank()
-            ) { Text("Save Contribution") }
+                enabled = selectedMember != null && selectedAccount != null && amount > 0.0 && periodsToSave.isNotEmpty()
+            ) { Text("চাঁদা সংরক্ষণ করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -195,7 +354,7 @@ fun AddDonationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record Donation") },
+        title = { Text("অনুদান সংরক্ষণ করুন") },
         text = {
             Column(
                 modifier = Modifier
@@ -206,17 +365,17 @@ fun AddDonationDialog(
                 OutlinedTextField(
                     value = donorName,
                     onValueChange = { donorName = it },
-                    label = { Text("Donor Name *") },
+                    label = { Text("দাতার নাম *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (state.members.isNotEmpty()) {
-                    Text("Link Member (Optional)", style = MaterialTheme.typography.labelMedium)
+                    Text("সদস্য নির্বাচন (ঐচ্ছিক)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = linkedMember == null,
                             onClick = { linkedMember = null },
-                            label = { Text("Non-Member / Guest") }
+                            label = { Text("বাইরের দাতা / অতিথি") }
                         )
                         state.members.take(15).forEach { m ->
                             FilterChip(
@@ -233,7 +392,7 @@ fun AddDonationDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Donation Amount (${state.config.currencySymbol}) *") },
+                    label = { Text("অনুদানের পরিমাণ (${state.config.currencySymbol}) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -241,10 +400,10 @@ fun AddDonationDialog(
                 OutlinedTextField(
                     value = purpose,
                     onValueChange = { purpose = it },
-                    label = { Text("Donation Purpose *") },
+                    label = { Text("অনুদানের উদ্দেশ্য *") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Donation Category", style = MaterialTheme.typography.labelMedium)
+                Text("অনুদানের ক্যাটাগরি", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DonationCategory.entries.forEach { cat ->
                         FilterChip(
@@ -257,7 +416,7 @@ fun AddDonationDialog(
                 OutlinedTextField(
                     value = donationDate,
                     onValueChange = { donationDate = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
+                    label = { Text("তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -266,14 +425,14 @@ fun AddDonationDialog(
                 OutlinedTextField(
                     value = receiptNumber,
                     onValueChange = { receiptNumber = it },
-                    label = { Text("Receipt Number (auto if blank)") },
+                    label = { Text("রশিদ নম্বর (খালি রাখলে স্বয়ংক্রিয়)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes") },
+                    label = { Text("নোট / মন্তব্য") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AttachmentPickerRow("DONATION", viewModel, attachmentId) { attachmentId = it }
@@ -300,9 +459,9 @@ fun AddDonationDialog(
                     onDismiss()
                 },
                 enabled = donorName.trim().length >= 2 && purpose.trim().length >= 2 && amt > 0.0 && selectedAccount != null
-            ) { Text("Save Donation") }
+            ) { Text("সংরক্ষণ করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -314,8 +473,9 @@ fun AddIncomeDialog(
     onDismiss: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val categories = listOf("অনুষ্ঠানের আয়", "তহবিল সংগ্রহ", "ব্যাংক মুনাফা", "অনুদান / স্পন্সরশিপ", "অন্যান্য আয়")
     var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Event Income") }
+    var category by remember { mutableStateOf(categories.first()) }
     var sourceName by remember { mutableStateOf("") }
     var amountStr by remember { mutableStateOf("") }
     var incomeDate by remember { mutableStateOf(today) }
@@ -325,11 +485,9 @@ fun AddIncomeDialog(
     var notes by remember { mutableStateOf("") }
     var attachmentId by remember { mutableStateOf<String?>(null) }
 
-    val categories = listOf("Event Income", "Fundraising", "Bank Profit", "Grant / Sponsorship", "Other Income")
-
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Club Income") },
+        title = { Text("অন্যান্য আয় যোগ করুন") },
         text = {
             Column(
                 modifier = Modifier
@@ -340,11 +498,11 @@ fun AddIncomeDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Income Title *") },
+                    label = { Text("আয়ের শিরোনাম *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Category", style = MaterialTheme.typography.labelMedium)
+                Text("ক্যাটাগরি", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     categories.forEach { c ->
                         FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
@@ -353,14 +511,14 @@ fun AddIncomeDialog(
                 OutlinedTextField(
                     value = sourceName,
                     onValueChange = { sourceName = it },
-                    label = { Text("Received From / Source *") },
+                    label = { Text("আয়ের উৎস / দাতা *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Amount (${state.config.currencySymbol}) *") },
+                    label = { Text("পরিমাণ (${state.config.currencySymbol}) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -368,7 +526,7 @@ fun AddIncomeDialog(
                 OutlinedTextField(
                     value = incomeDate,
                     onValueChange = { incomeDate = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
+                    label = { Text("তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -377,14 +535,14 @@ fun AddIncomeDialog(
                 OutlinedTextField(
                     value = receiptNumber,
                     onValueChange = { receiptNumber = it },
-                    label = { Text("Receipt Number (auto if blank)") },
+                    label = { Text("রশিদ নম্বর (খালি রাখলে স্বয়ংক্রিয়)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes") },
+                    label = { Text("নোট / মন্তব্য") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AttachmentPickerRow("INCOME", viewModel, attachmentId) { attachmentId = it }
@@ -410,9 +568,9 @@ fun AddIncomeDialog(
                     onDismiss()
                 },
                 enabled = title.trim().length >= 2 && sourceName.trim().length >= 2 && amt > 0.0 && selectedAccount != null
-            ) { Text("Save Income") }
+            ) { Text("আয় সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -446,7 +604,7 @@ fun AddEditExpenseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Submit Expense Request" else "Edit Pending Expense") },
+        title = { Text(if (existing == null) "খরচের আবেদন জমা দিন" else "অপেক্ষমাণ খরচ সম্পাদনা") },
         text = {
             Column(
                 modifier = Modifier
@@ -457,11 +615,11 @@ fun AddEditExpenseDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Expense Title *") },
+                    label = { Text("খরচের শিরোনাম *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Expense Category", style = MaterialTheme.typography.labelMedium)
+                Text("খরচের ক্যাটাগরি", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ExpenseCategory.entries.forEach { cat ->
                         FilterChip(
@@ -474,27 +632,27 @@ fun AddEditExpenseDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Amount (${state.config.currencySymbol}) *") },
+                    label = { Text("পরিমাণ (${state.config.currencySymbol}) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Approval policy: requires $neededApprovals distinct officer approvals before balance deduction.",
+                    text = "অনুমোদন নীতি: ব্যালেন্স থেকে টাকা কাটার আগে $neededApprovals জন আলাদা কর্মকর্তার অনুমোদন প্রয়োজন হবে।",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 OutlinedTextField(
                     value = expenseDate,
                     onValueChange = { expenseDate = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
+                    label = { Text("তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Detailed Description *") },
+                    label = { Text("বিস্তারিত বিবরণ *") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AccountSelectorRow(state.accounts, selectedAccount) { selectedAccount = it }
@@ -502,13 +660,13 @@ fun AddEditExpenseDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes") },
+                    label = { Text("নোট / মন্তব্য") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AttachmentPickerRow("EXPENSE", viewModel, attachmentId) { attachmentId = it }
                 if (state.config.requireReceiptForExpense && attachmentId.isNullOrBlank()) {
                     Text(
-                        "Club policy requires a bill/receipt attachment before submission.",
+                        "ক্লাবের নিয়ম অনুযায়ী খরচের সাথে বিল বা রশিদের ছবি যুক্ত করা আবশ্যক।",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -549,9 +707,9 @@ fun AddEditExpenseDialog(
                     onDismiss()
                 },
                 enabled = title.trim().length >= 2 && description.trim().length >= 2 && amountPreview > 0.0 && selectedAccount != null && validReceipt
-            ) { Text(if (existing == null) "Submit for Approval" else "Save Changes") }
+            ) { Text(if (existing == null) "অনুমোদনের জন্য জমা দিন" else "পরিবর্তন সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -569,21 +727,21 @@ fun CreateAccountDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Club Account") },
+        title = { Text("নতুন ক্লাব হিসাব তৈরি করুন") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Account Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("হিসাবের নাম *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AccountType.entries.forEach { t ->
                         FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.label) })
                     }
                 }
-                OutlinedTextField(value = bankName, onValueChange = { bankName = it }, label = { Text("Bank / Institution Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = maskedNo, onValueChange = { maskedNo = it }, label = { Text("Masked Account Number (e.g., ****1234)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = bankName, onValueChange = { bankName = it }, label = { Text("ব্যাংক / প্রতিষ্ঠানের নাম") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = maskedNo, onValueChange = { maskedNo = it }, label = { Text("সংক্ষিপ্ত হিসাব নম্বর (যেমন ****১২৩৪)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = openingStr,
                     onValueChange = { openingStr = it },
-                    label = { Text("Opening Balance") },
+                    label = { Text("প্রারম্ভিক ব্যালেন্স") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -598,9 +756,9 @@ fun CreateAccountDialog(
                     onDismiss()
                 },
                 enabled = name.trim().length >= 2 && opening >= 0.0
-            ) { Text("Create") }
+            ) { Text("তৈরি করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -621,21 +779,21 @@ fun AccountTransferDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Internal Account Transfer") },
+        title = { Text("অভ্যন্তরীণ ফান্ড ট্রান্সফার") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Moves funds between club accounts without counting as income or expense.",
+                    "এটি আয় বা ব্যয় হিসেবে গণ্য না হয়ে ক্লাবের এক হিসাব থেকে অন্য হিসাবে ফান্ড স্থানান্তর করে।",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text("From Account", style = MaterialTheme.typography.labelMedium)
+                Text("যে হিসাব থেকে যাবে", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     state.accounts.forEach { acc ->
                         FilterChip(selected = fromAcc?.id == acc.id, onClick = { fromAcc = acc }, label = { Text(acc.name) })
                     }
                 }
-                Text("To Account", style = MaterialTheme.typography.labelMedium)
+                Text("যে হিসাবে জমা হবে", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     state.accounts.forEach { acc ->
                         FilterChip(selected = toAcc?.id == acc.id, onClick = { toAcc = acc }, label = { Text(acc.name) })
@@ -644,14 +802,14 @@ fun AccountTransferDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Transfer Amount (${state.config.currencySymbol}) *") },
+                    label = { Text("ট্রান্সফারের পরিমাণ (${state.config.currencySymbol}) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = refNo, onValueChange = { refNo = it }, label = { Text("Reference / Slip No") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("তারিখ (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = refNo, onValueChange = { refNo = it }, label = { Text("রেফারেন্স / স্লিপ নম্বর") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("নোট / মন্তব্য") }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -664,9 +822,9 @@ fun AccountTransferDialog(
                     onDismiss()
                 },
                 enabled = fromAcc != null && toAcc != null && fromAcc?.id != toAcc?.id && amt > 0.0
-            ) { Text("Transfer Funds") }
+            ) { Text("ট্রান্সফার করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -678,7 +836,7 @@ fun AccountSelectorRow(
     onSelect: (ClubAccount) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Club Account *", style = MaterialTheme.typography.labelMedium)
+        Text("ক্লাব হিসাব *", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { acc ->
                 FilterChip(
@@ -698,7 +856,7 @@ fun PaymentMethodRow(
     onSelect: (PaymentMethodOption) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Payment Method", style = MaterialTheme.typography.labelMedium)
+        Text("পরিশোধের মাধ্যম", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PaymentMethodOption.entries.forEach { m ->
                 FilterChip(

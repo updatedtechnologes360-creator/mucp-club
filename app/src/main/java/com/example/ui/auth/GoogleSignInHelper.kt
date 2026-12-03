@@ -70,7 +70,7 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val clientId = resolveDefaultWebClientId(context) ?: run {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError("Google সাইন-ইন কনফিগারেশন পাওয়া যায়নি (default_web_client_id অনুপস্থিত)")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -80,21 +80,21 @@ fun onGoogleSignInClicked(
     scope.launch {
         try {
             val activity = context as? Activity
-                ?: return@launch onAuthError("Activity context required for Google Sign-In")
+                ?: return@launch onAuthError("সাইন-ইনের জন্য অ্যাক্টিভিটি প্রয়োজন")
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type returned")
+                onAuthError("অপ্রত্যাশিত ক্রেডেনশিয়াল পাওয়া গেছে")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed")
+            onAuthError(e.localizedMessage ?: "সাইন-ইন ব্যর্থ হয়েছে")
         }
     }
 }

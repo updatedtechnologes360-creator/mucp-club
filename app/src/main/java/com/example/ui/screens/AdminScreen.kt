@@ -129,7 +129,7 @@ fun AdminScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.DarkMode, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Display Theme & Official Portal Link", style = MaterialTheme.typography.titleMedium)
+                        Text("থিম ও অফিসিয়াল পোর্টাল লিংক", style = MaterialTheme.typography.titleMedium)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
@@ -144,19 +144,19 @@ fun AdminScreen(
                         onClick = {
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Manikpur United Club & Probashi Sangha App")
+                                putExtra(Intent.EXTRA_SUBJECT, "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ অ্যাপ")
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Access Manikpur United Club & Probashi Sangha (MUCP) Portal:\n${state.config.officialInviteLink}"
+                                    "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ (MUCP) পোর্টাল লিংক:\n${state.config.officialInviteLink}"
                                 )
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Official Club Link"))
+                            context.startActivity(Intent.createChooser(shareIntent, "অফিসিয়াল ক্লাব লিংক শেয়ার করুন"))
                         },
                         modifier = Modifier.testTag("share_official_link_button")
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share Official Access Link")
+                        Text("অফিসিয়াল লিংক শেয়ার করুন")
                     }
                 }
             }
@@ -177,14 +177,14 @@ fun AdminScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Rounded.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("GitHub APK & Source Download", style = MaterialTheme.typography.titleMedium)
+                            Text("গিটহাব APK ও সোর্স ডাউনলোড", style = MaterialTheme.typography.titleMedium)
                         }
                         if (canManageSettings) {
                             TextButton(
                                 onClick = { showRulesDialog = true },
                                 modifier = Modifier.testTag("configure_github_links_button")
                             ) {
-                                Text(if (primaryDownloadUrl.isBlank()) "Set Link" else "Edit")
+                                Text(if (primaryDownloadUrl.isBlank()) "লিংক সেট করুন" else "সম্পাদনা")
                             }
                         }
                     }
@@ -192,16 +192,16 @@ fun AdminScreen(
                     if (primaryDownloadUrl.isBlank()) {
                         Text(
                             text = if (canManageSettings) {
-                                "No GitHub link set yet. Tap 'Set Link' to add your GitHub Repository or Releases APK URL so members can download updates directly."
+                                "এখনো কোনো গিটহাব লিংক সেট করা হয়নি। 'লিংক সেট করুন' বাটনে ট্যাপ করে গিটহাব রিপোজিটরি বা APK রিলিজ লিংক যোগ করুন।"
                             } else {
-                                "GitHub APK release link has not been configured by a Club Admin yet."
+                                "ক্লাব অ্যাডমিন এখনো গিটহাব APK ডাউনলোড লিংক সেট করেননি।"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Text(
-                            text = "Download the latest verified Android APK or inspect the club repository on GitHub.",
+                            text = "গিটহাব থেকে সর্বশেষ ভেরিফাইড Android APK ডাউনলোড বা রিপোজিটরি দেখুন।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -212,7 +212,7 @@ fun AdminScreen(
                             ) {
                                 Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Download APK (GitHub)")
+                                Text("APK ডাউনলোড (গিটহাব)")
                             }
                             if (repoUrl.isNotBlank()) {
                                 OutlinedButton(
@@ -221,26 +221,26 @@ fun AdminScreen(
                                 ) {
                                     Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Open GitHub Repo")
+                                    Text("গিটহাব রিপোজিটরি")
                                 }
                             }
                             OutlinedButton(
                                 onClick = {
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "MUCP Club APK Download (GitHub)")
+                                        putExtra(Intent.EXTRA_SUBJECT, "MUCP Club APK ডাউনলোড (গিটহাব)")
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Download Manikpur United Club & Probashi Sangha (MUCP) App from GitHub:\n$primaryDownloadUrl"
+                                            "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ (MUCP) অ্যাপ ডাউনলোড করুন:\n$primaryDownloadUrl"
                                         )
                                     }
-                                    context.startActivity(Intent.createChooser(shareIntent, "Share GitHub Download Link"))
+                                    context.startActivity(Intent.createChooser(shareIntent, "গিটহাব ডাউনলোড লিংক শেয়ার"))
                                 },
                                 modifier = Modifier.testTag("share_github_link_button")
                             ) {
                                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share Link")
+                                Text("লিংক শেয়ার")
                             }
                         }
                     }
@@ -257,19 +257,19 @@ fun AdminScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Rule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Financial Approval Rules", style = MaterialTheme.typography.titleMedium)
+                                Text("আর্থিক অনুমোদনের নিয়মাবলি", style = MaterialTheme.typography.titleMedium)
                             }
                             Button(onClick = { showRulesDialog = true }, modifier = Modifier.testTag("edit_rules_button")) {
-                                Text("Configure")
+                                Text("সেটিংস")
                             }
                         }
                         Text(
-                            "Standard expenses require ${state.config.standardRequiredApprovals} officer approvals. Expenses >= ${state.config.currencySymbol}${state.config.highValueThreshold.toInt()} require ${state.config.highValueRequiredApprovals} approvals.",
+                            "সাধারণ ব্যয়ের জন্য ${state.config.standardRequiredApprovals} জন কর্মকর্তার অনুমোদন প্রয়োজন। ${state.config.currencySymbol}${state.config.highValueThreshold.toInt()} বা তার বেশি ব্যয়ে ${state.config.highValueRequiredApprovals} জন অনুমোদনকারী প্রয়োজন।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "Receipt mandatory: ${if (state.config.requireReceiptForExpense) "Yes" else "Optional"} • Monthly fee default: ${state.config.currencySymbol}${state.config.monthlyFeeDefault.toInt()}",
+                            "রশিদ ছবি বাধ্যতামূলক: ${if (state.config.requireReceiptForExpense) "হ্যাঁ" else "ঐচ্ছিক"} • ডিফল্ট মাসিক চাঁদা: ${state.config.currencySymbol}${state.config.monthlyFeeDefault.toInt()}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -284,7 +284,7 @@ fun AdminScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Cloud Backup & Restore", style = MaterialTheme.typography.titleMedium)
+                            Text("ক্লাউড ব্যাকআপ ও রিস্টোর", style = MaterialTheme.typography.titleMedium)
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -301,15 +301,15 @@ fun AdminScreen(
                                         humanitarian = state.humanitarianCases,
                                         transfers = state.transfers
                                     ).onSuccess { file ->
-                                        viewModel.logBackupExport("Exported JSON backup (${state.members.size} members, ${state.accounts.size} accounts)")
-                                        ExportManager.shareFile(context, file, "application/json", "MUCP JSON Backup")
+                                        viewModel.logBackupExport("JSON ব্যাকআপ এক্সপোর্ট (${state.members.size} সদস্য, ${state.accounts.size} অ্যাকাউন্ট)")
+                                        ExportManager.shareFile(context, file, "application/json", "MUCP JSON ব্যাকআপ")
                                     }
                                 },
                                 modifier = Modifier.testTag("export_backup_button")
                             ) {
                                 Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Export JSON Backup")
+                                Text("JSON ব্যাকআপ ডাউনলোড")
                             }
                             if (isSuperAdmin) {
                                 OutlinedButton(
@@ -318,7 +318,7 @@ fun AdminScreen(
                                 ) {
                                     Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Restore JSON")
+                                    Text("JSON রিস্টোর")
                                 }
                             }
                         }
@@ -333,7 +333,7 @@ fun AdminScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.ManageAccounts, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("User Accounts & Permissions (${state.allUsers.size})", style = MaterialTheme.typography.titleMedium)
+                    Text("ব্যবহারকারী ও অনুমতি তালিকা (${state.allUsers.size})", style = MaterialTheme.typography.titleMedium)
                 }
             }
             items(state.allUsers, key = { it.uid }) { u ->
@@ -351,13 +351,13 @@ fun AdminScreen(
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 StatusPill(u.roleEnum().label, RoyalBlue100, RoyalBlue900)
                                 StatusPill(
-                                    label = if (u.active) "Active (${u.permissions.size} perms)" else "Suspended",
+                                    label = if (u.active) "সক্রিয় (${u.permissions.size}টি অনুমতি)" else "স্থগিত",
                                     containerColor = if (u.active) Emerald100 else RoseContainer,
                                     contentColor = if (u.active) Emerald700 else RoseError
                                 )
                             }
                         }
-                        OutlinedButton(onClick = { editingUser = u }) { Text("Edit") }
+                        OutlinedButton(onClick = { editingUser = u }) { Text("সম্পাদনা") }
                     }
                 }
             }
@@ -368,15 +368,15 @@ fun AdminScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Immutable Audit Trail (${filteredLogs.size})", style = MaterialTheme.typography.titleMedium)
+                Text("অপরিবর্তনীয় অডিট লগ (${filteredLogs.size})", style = MaterialTheme.typography.titleMedium)
             }
         }
         item {
-            SearchFieldBar(auditQuery, { auditQuery = it }, "Filter audit logs by actor or action...", "audit_search_input")
+            SearchFieldBar(auditQuery, { auditQuery = it }, "ব্যবহারকারী বা কার্যক্রম দিয়ে খুঁজুন...", "audit_search_input")
         }
         if (filteredLogs.isEmpty()) {
             item {
-                EmptyStateCard(Icons.Rounded.AdminPanelSettings, "No Audit Events", "Club audit events appear here automatically.")
+                EmptyStateCard(Icons.Rounded.AdminPanelSettings, "কোনো অডিট লগ নেই", "ক্লাবের সকল কার্যক্রমের লগ এখানে স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়।")
             }
         } else {
             items(filteredLogs.take(60), key = { it.id }) { log ->
@@ -429,7 +429,7 @@ private fun EditUserPermissionsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Manage ${target.displayName}") },
+        title = { Text("অনুমতি পরিচালনা: ${target.displayName}") },
         text = {
             Column(
                 modifier = Modifier
@@ -438,10 +438,10 @@ private fun EditUserPermissionsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Account Active", style = MaterialTheme.typography.titleSmall)
+                    Text("অ্যাকাউন্ট সক্রিয়", style = MaterialTheme.typography.titleSmall)
                     Switch(checked = active, onCheckedChange = { active = it })
                 }
-                Text("Role (tap to apply default permissions)", style = MaterialTheme.typography.labelMedium)
+                Text("পদবি (ট্যাপ করলে ডিফল্ট অনুমতি সেট হবে)", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ClubRole.entries.forEach { r ->
                         FilterChip(
@@ -455,7 +455,7 @@ private fun EditUserPermissionsDialog(
                     }
                 }
                 HorizontalDivider()
-                Text("Configurable Permissions", style = MaterialTheme.typography.labelMedium)
+                Text("কাস্টম অনুমতিসমূহ", style = MaterialTheme.typography.labelMedium)
                 ClubPermission.entries.forEach { p ->
                     val checked = p.key in selectedPerms
                     Row(
@@ -474,9 +474,9 @@ private fun EditUserPermissionsDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(role, selectedPerms.toList(), active) }) { Text("Save Permissions") }
+            Button(onClick = { onSave(role, selectedPerms.toList(), active) }) { Text("অনুমতি সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -503,7 +503,7 @@ private fun EditClubRulesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Configure Approval & Distribution Rules") },
+        title = { Text("অনুমোদন ও বিতরণ নিয়ম সেটিংস") },
         text = {
             Column(
                 modifier = Modifier
@@ -511,11 +511,11 @@ private fun EditClubRulesDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(value = currency, onValueChange = { currency = it }, label = { Text("Currency Symbol") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = currency, onValueChange = { currency = it }, label = { Text("মুদ্রার চিহ্ন") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = stdReq,
                     onValueChange = { stdReq = it },
-                    label = { Text("Standard Required Officer Approvals") },
+                    label = { Text("সাধারণ ব্যয়ে প্রয়োজনীয় অনুমোদন সংখ্যা") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -523,7 +523,7 @@ private fun EditClubRulesDialog(
                 OutlinedTextField(
                     value = highThresh,
                     onValueChange = { highThresh = it },
-                    label = { Text("High-Value Threshold") },
+                    label = { Text("বড় অঙ্কের সীমা") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -531,20 +531,20 @@ private fun EditClubRulesDialog(
                 OutlinedTextField(
                     value = highReq,
                     onValueChange = { highReq = it },
-                    label = { Text("High-Value Required Approvals") },
+                    label = { Text("বড় ব্যয়ে প্রয়োজনীয় অনুমোদন সংখ্যা") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Require Receipt Image for Expenses", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("ব্যয়ের ক্ষেত্রে রশিদ ছবি বাধ্যতামূলক", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Switch(checked = reqReceipt, onCheckedChange = { reqReceipt = it })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = monthlyFee,
                         onValueChange = { monthlyFee = it },
-                        label = { Text("Default Monthly Fee") },
+                        label = { Text("ডিফল্ট মাসিক চাঁদা") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -552,21 +552,21 @@ private fun EditClubRulesDialog(
                     OutlinedTextField(
                         value = annualFee,
                         onValueChange = { annualFee = it },
-                        label = { Text("Default Annual Fee") },
+                        label = { Text("ডিফল্ট বার্ষিক ফি") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                OutlinedTextField(value = link, onValueChange = { link = it }, label = { Text("Official Portal Link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = link, onValueChange = { link = it }, label = { Text("অফিসিয়াল পোর্টাল লিংক") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = githubRepoUrl,
                     onValueChange = { githubRepoUrl = it },
-                    label = { Text("GitHub Repository URL") },
+                    label = { Text("গিটহাব রিপোজিটরি URL") },
                     placeholder = { Text("https://github.com/org/mucp-club") },
                     isError = !repoValid,
                     supportingText = if (!repoValid) {
-                        { Text("Must start with https://") }
+                        { Text("অবশ্যই https:// দিয়ে শুরু হতে হবে") }
                     } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -574,11 +574,11 @@ private fun EditClubRulesDialog(
                 OutlinedTextField(
                     value = githubApkUrl,
                     onValueChange = { githubApkUrl = it },
-                    label = { Text("GitHub APK / Releases Download URL") },
+                    label = { Text("গিটহাব APK / রিলিজ ডাউনলোড URL") },
                     placeholder = { Text("https://github.com/org/mucp-club/releases/latest") },
                     isError = !apkValid,
                     supportingText = if (!apkValid) {
-                        { Text("Must start with https://") }
+                        { Text("অবশ্যই https:// দিয়ে শুরু হতে হবে") }
                     } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -602,9 +602,9 @@ private fun EditClubRulesDialog(
                     )
                 },
                 enabled = repoValid && apkValid
-            ) { Text("Save Rules") }
+            ) { Text("নিয়ম সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 

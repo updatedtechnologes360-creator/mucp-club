@@ -138,31 +138,31 @@ fun HumanitarianScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Humanitarian Assistance", style = MaterialTheme.typography.titleLarge)
-                            Text("Protected beneficiary welfare & support tracking", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("মানবিক সহায়তা ও কল্যাণ তহবিল", style = MaterialTheme.typography.titleLarge)
+                            Text("গোপনীয় উপকারভোগী সুরক্ষা ও অনুদান কার্যক্রম", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (canAdd) {
                             Button(onClick = { showAddDialog = true }, modifier = Modifier.testTag("add_humanitarian_button")) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add Aid")
+                                Text("সহায়তা যোগ")
                             }
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusPill("Total Aid: ${formatCurrency(state.totalHumanitarianAssistance, currency)}", Emerald100, Emerald700)
-                        StatusPill("This Month: ${formatCurrency(monthlyTotal, currency)}", RoyalBlue100, RoyalBlue900)
-                        StatusPill("This Year: ${formatCurrency(yearlyTotal, currency)}", GoldContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                        StatusPill("মোট সহায়তা: ${formatCurrency(state.totalHumanitarianAssistance, currency)}", Emerald100, Emerald700)
+                        StatusPill("চলতি মাস: ${formatCurrency(monthlyTotal, currency)}", RoyalBlue100, RoyalBlue900)
+                        StatusPill("চলতি বছর: ${formatCurrency(yearlyTotal, currency)}", GoldContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                     }
                 }
             }
         }
 
-        item { SearchFieldBar(query, { query = it }, "Search case title, ID, or description...", "humanitarian_search_input") }
+        item { SearchFieldBar(query, { query = it }, "কেসের নাম, কোড বা বিবরণ খুঁজুন...", "humanitarian_search_input") }
 
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("All") })
+                FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("সবগুলো") })
                 HumanitarianCategory.entries.forEach { cat ->
                     FilterChip(selected = selectedCategory == cat, onClick = { selectedCategory = cat }, label = { Text(cat.label) })
                 }
@@ -173,8 +173,8 @@ fun HumanitarianScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Rounded.VolunteerActivism,
-                    title = "No Humanitarian Cases",
-                    message = "Create a humanitarian assistance case to support families, medical care, or emergency relief."
+                    title = "কোনো মানবিক সহায়তা কেস নেই",
+                    message = "অসহায় পরিবার, চিকিৎসা বা জরুরি ত্রাণ সহায়তা কার্যক্রম নথিভুক্ত করতে নতুন কেস যোগ করুন।"
                 )
             }
         } else {
@@ -194,7 +194,9 @@ fun HumanitarianScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(item.description, style = MaterialTheme.typography.bodySmall)
+                        if (item.description.isNotBlank()) {
+                            Text(item.description, style = MaterialTheme.typography.bodySmall)
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val (bg, fg) = when (status) {
                                 HumanitarianStatus.DISBURSED -> Emerald100 to Emerald700
@@ -204,7 +206,7 @@ fun HumanitarianScreen(
                             }
                             StatusPill(status.label, bg, fg)
                             item.approvedBy?.takeIf { it.isNotBlank() }?.let {
-                                Text("Reviewed by $it", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
+                                Text("পর্যালোচনা: $it", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
                             }
                         }
 
@@ -215,7 +217,7 @@ fun HumanitarianScreen(
                                 OutlinedButton(onClick = { inspectingCase = item }) {
                                     Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Beneficiary Details")
+                                    Text("উপকারভোগীর তথ্য")
                                 }
                             }
                             if (canApprove && status == HumanitarianStatus.PENDING) {
@@ -225,12 +227,12 @@ fun HumanitarianScreen(
                                 ) {
                                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Approve")
+                                    Text("অনুমোদন")
                                 }
                                 TextButton(
                                     onClick = { viewModel.updateHumanitarianStatus(item, HumanitarianStatus.REJECTED) },
                                     colors = ButtonDefaults.textButtonColors(contentColor = RoseError)
-                                ) { Text("Reject") }
+                                ) { Text("বাতিল") }
                             }
                             if (canApprove && status == HumanitarianStatus.APPROVED) {
                                 Button(
@@ -239,7 +241,7 @@ fun HumanitarianScreen(
                                 ) {
                                     Icon(Icons.Rounded.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Disburse Funds")
+                                    Text("অর্থ বিতরণ")
                                 }
                             }
                         }
@@ -288,7 +290,7 @@ private fun AddHumanitarianCaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Humanitarian Assistance Case") },
+        title = { Text("নতুন মানবিক সহায়তা কেস") },
         text = {
             Column(
                 modifier = Modifier
@@ -296,8 +298,8 @@ private fun AddHumanitarianCaseDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Case Summary / Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Assistance Category", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("কেসের শিরোনাম / সারসংক্ষেপ *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("সহায়তার ধরন", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HumanitarianCategory.entries.forEach { cat ->
                         FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.label) })
@@ -306,22 +308,22 @@ private fun AddHumanitarianCaseDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Assistance Amount (${state.config.currencySymbol}) *") },
+                    label = { Text("সহায়তার পরিমাণ (${state.config.currencySymbol}) *") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Assistance Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Public Case Description") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("সহায়তার তারিখ (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("পাবলিক বিবরণ") }, modifier = Modifier.fillMaxWidth())
                 AccountSelectorRow(state.accounts, selectedAccount) { selectedAccount = it }
 
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Confidential Beneficiary Info (Officers Only)", style = MaterialTheme.typography.labelLarge)
-                        OutlinedTextField(value = beneficiaryName, onValueChange = { beneficiaryName = it }, label = { Text("Beneficiary Full Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = contactNumber, onValueChange = { contactNumber = it }, label = { Text("Contact Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = beneficiaryAddress, onValueChange = { beneficiaryAddress = it }, label = { Text("Address / Village") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = confidentialNotes, onValueChange = { confidentialNotes = it }, label = { Text("Confidential Notes") }, modifier = Modifier.fillMaxWidth())
+                        Text("গোপনীয় উপকারভোগীর তথ্য (শুধু কর্মকর্তাদের জন্য)", style = MaterialTheme.typography.labelLarge)
+                        OutlinedTextField(value = beneficiaryName, onValueChange = { beneficiaryName = it }, label = { Text("উপকারভোগীর পূর্ণ নাম *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = contactNumber, onValueChange = { contactNumber = it }, label = { Text("যোগাযোগ নম্বর") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = beneficiaryAddress, onValueChange = { beneficiaryAddress = it }, label = { Text("ঠিকানা / গ্রাম") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = confidentialNotes, onValueChange = { confidentialNotes = it }, label = { Text("গোপনীয় নোট") }, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 AttachmentPickerRow("HUMANITARIAN", viewModel, attachmentId) { attachmentId = it }
@@ -348,9 +350,9 @@ private fun AddHumanitarianCaseDialog(
                     onDismiss()
                 },
                 enabled = title.trim().length >= 2 && beneficiaryName.trim().length >= 2 && amt > 0.0 && selectedAccount != null
-            ) { Text("Create Case") }
+            ) { Text("কেস তৈরি করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -371,32 +373,32 @@ private fun ConfidentialBeneficiaryDialog(
                 loading = false
             }
             .onFailure {
-                err = it.localizedMessage ?: "Access restricted"
+                err = it.localizedMessage ?: "প্রবেশাধিকার সংরক্ষিত"
                 loading = false
             }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Confidential Beneficiary (${caseItem.caseCode})") },
+        title = { Text("গোপনীয় উপকারভোগী (${caseItem.caseCode})") },
         text = {
             when {
                 loading -> CircularProgressIndicator()
-                err != null -> Text(err ?: "Restricted", color = MaterialTheme.colorScheme.error)
-                data == null -> Text("No confidential beneficiary details recorded.")
+                err != null -> Text(err ?: "সংরক্ষিত", color = MaterialTheme.colorScheme.error)
+                data == null -> Text("কোনো গোপনীয় উপকারভোগীর তথ্য সংরক্ষিত নেই।")
                 else -> {
                     val b = data!!
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Name: ${b.beneficiaryName}", style = MaterialTheme.typography.titleSmall)
-                        Text("Contact: ${b.contactNumber.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
-                        Text("Address: ${b.beneficiaryAddress.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
+                        Text("নাম: ${b.beneficiaryName}", style = MaterialTheme.typography.titleSmall)
+                        Text("যোগাযোগ: ${b.contactNumber.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
+                        Text("ঠিকানা: ${b.beneficiaryAddress.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
                         if (b.notes.isNotBlank()) {
-                            Text("Notes: ${b.notes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("নোট: ${b.notes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("বন্ধ করুন") } }
     )
 }

@@ -96,8 +96,8 @@ fun MeetingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Meetings & Activity Calendar", style = MaterialTheme.typography.titleLarge)
-                            Text("Notices, agendas, minutes, attendance & decisions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("মিটিং ও কার্যক্রমের ক্যালেন্ডার", style = MaterialTheme.typography.titleLarge)
+                            Text("নোটিশ, আলোচ্যসূচি, কার্যবিবরণী, উপস্থিতি ও সিদ্ধান্ত", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (canManage) {
                             Button(
@@ -109,7 +109,7 @@ fun MeetingsScreen(
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Schedule")
+                                Text("নতুন মিটিং")
                             }
                         }
                     }
@@ -117,7 +117,7 @@ fun MeetingsScreen(
                         OutlinedTextField(
                             value = monthFilter,
                             onValueChange = { monthFilter = it },
-                            label = { Text("Calendar Filter (YYYY-MM)") },
+                            label = { Text("মাস অনুযায়ী খুঁজুন (YYYY-MM)") },
                             leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -125,7 +125,7 @@ fun MeetingsScreen(
                         FilterChip(
                             selected = showUpcomingOnly,
                             onClick = { showUpcomingOnly = !showUpcomingOnly },
-                            label = { Text("Upcoming") }
+                            label = { Text("আসন্ন") }
                         )
                     }
                 }
@@ -136,8 +136,8 @@ fun MeetingsScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Rounded.Event,
-                    title = "No Meetings Found",
-                    message = "Schedule club committee meetings, publish notices, and record decisions."
+                    title = "কোনো মিটিং পাওয়া যায়নি",
+                    message = "কমিটির মিটিং নির্ধারণ করুন, নোটিশ প্রকাশ করুন এবং গৃহীত সিদ্ধান্ত সংরক্ষণ করুন।"
                 )
             }
         } else {
@@ -150,7 +150,7 @@ fun MeetingsScreen(
                                 Text(m.title, style = MaterialTheme.typography.titleMedium)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${m.meetingDate} at ${m.meetingTime} • ${m.location}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${m.meetingDate} • সময় ${m.meetingTime} • ${m.location}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             if (canManage) {
@@ -158,44 +158,44 @@ fun MeetingsScreen(
                                     editingMeeting = m
                                     showEditDialog = true
                                 }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit meeting")
+                                    Icon(Icons.Rounded.Edit, contentDescription = "মিটিং সম্পাদনা")
                                 }
                             }
                         }
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusPill(
-                                label = if (isUpcoming) "Upcoming" else "Completed",
+                                label = if (isUpcoming) "আসন্ন" else "সম্পন্ন",
                                 containerColor = if (isUpcoming) RoyalBlue100 else Emerald100,
                                 contentColor = if (isUpcoming) RoyalBlue900 else Emerald700
                             )
-                            StatusPill("${m.attendeeCount} Attendees", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                            StatusPill("${m.attendeeCount} জন উপস্থিত", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         if (!m.noticeText.isNullOrBlank()) {
                             Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(10.dp)) {
-                                    Text("Official Notice", style = MaterialTheme.typography.labelSmall)
+                                    Text("অফিসিয়াল নোটিশ", style = MaterialTheme.typography.labelSmall)
                                     Text(m.noticeText, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
 
                         if (m.agenda.isNotBlank()) {
-                            Text("Agenda: ${m.agenda}", style = MaterialTheme.typography.bodySmall)
+                            Text("আলোচ্যসূচি: ${m.agenda}", style = MaterialTheme.typography.bodySmall)
                         }
                         if (!m.minutes.isNullOrBlank()) {
-                            Text("Minutes: ${m.minutes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("কার্যবিবরণী: ${m.minutes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (!m.decisions.isNullOrBlank()) {
                             HorizontalDivider()
-                            Text("Key Decisions: ${m.decisions}", style = MaterialTheme.typography.bodySmall)
+                            Text("গৃহীত সিদ্ধান্ত: ${m.decisions}", style = MaterialTheme.typography.bodySmall)
                         }
                         if (m.attendeeNames.isNotEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Groups, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Present: ${m.attendeeNames.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("উপস্থিত: ${m.attendeeNames.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         AttachmentChipButton(m.attachmentId) { viewingAttachmentId = it }
@@ -231,7 +231,7 @@ private fun AddEditMeetingDialog(
     var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
     var date by remember(existing) { mutableStateOf(existing?.meetingDate?.ifBlank { today } ?: today) }
     var time by remember(existing) { mutableStateOf(existing?.meetingTime ?: "18:00") }
-    var location by remember(existing) { mutableStateOf(existing?.location ?: "Manikpur Club Office / Online") }
+    var location by remember(existing) { mutableStateOf(existing?.location ?: "মানিকপুর ক্লাব অফিস / অনলাইন") }
     var noticeText by remember(existing) { mutableStateOf(existing?.noticeText ?: "") }
     var agenda by remember(existing) { mutableStateOf(existing?.agenda ?: "") }
     var minutes by remember(existing) { mutableStateOf(existing?.minutes ?: "") }
@@ -241,7 +241,7 @@ private fun AddEditMeetingDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Schedule Club Meeting" else "Update Meeting") },
+        title = { Text(if (existing == null) "নতুন মিটিং যোগ করুন" else "মিটিং হালনাগাদ করুন") },
         text = {
             Column(
                 modifier = Modifier
@@ -249,19 +249,19 @@ private fun AddEditMeetingDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Meeting Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("মিটিংয়ের শিরোনাম *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("Time") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("তারিখ (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = time, onValueChange = { time = it }, label = { Text("সময়") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location / Link *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = noticeText, onValueChange = { noticeText = it }, label = { Text("Meeting Notice") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = agenda, onValueChange = { agenda = it }, label = { Text("Agenda") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = minutes, onValueChange = { minutes = it }, label = { Text("Meeting Minutes") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = decisions, onValueChange = { decisions = it }, label = { Text("Decisions Taken") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("স্থান / অনলাইন লিংক *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = noticeText, onValueChange = { noticeText = it }, label = { Text("অফিসিয়াল নোটিশ") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = agenda, onValueChange = { agenda = it }, label = { Text("আলোচ্যসূচি") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = minutes, onValueChange = { minutes = it }, label = { Text("কার্যবিবরণী") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = decisions, onValueChange = { decisions = it }, label = { Text("গৃহীত সিদ্ধান্ত") }, modifier = Modifier.fillMaxWidth())
 
                 if (state.members.isNotEmpty()) {
-                    Text("Attendance (${selectedAttendees.size} selected)", style = MaterialTheme.typography.labelMedium)
+                    Text("উপস্থিতি (${selectedAttendees.size} জন নির্বাচিত)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.members.take(45).forEach { m ->
                             val picked = m.fullName in selectedAttendees
@@ -297,8 +297,8 @@ private fun AddEditMeetingDialog(
                     onDismiss()
                 },
                 enabled = title.trim().length >= 2 && location.trim().length >= 2
-            ) { Text(if (existing == null) "Save Meeting" else "Update") }
+            ) { Text(if (existing == null) "মিটিং সংরক্ষণ" else "হালনাগাদ করুন") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }

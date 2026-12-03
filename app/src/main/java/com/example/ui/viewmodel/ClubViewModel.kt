@@ -1,10 +1,12 @@
 package com.example.ui.viewmodel
 
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ClubRepository
 import com.example.data.CompressedAttachmentPayload
+import com.example.data.ImageCompressionUtil
 import com.example.model.AccountTransfer
 import com.example.model.AccountType
 import com.example.model.AttachmentDocument
@@ -26,8 +28,11 @@ import com.example.model.ExpenseStatus
 import com.example.model.HumanitarianCase
 import com.example.model.HumanitarianStatus
 import com.example.model.IncomeEntry
+import com.example.model.MemberMonthlyStatus
 import com.example.model.MemberPrivateContact
 import com.example.model.MemberStatus
+import com.example.model.MonthlyDuesCalculator
+import com.example.model.MonthlyDuesStanding
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -139,7 +144,7 @@ data class ClubDashboardState(
     val monthlySeries: List<MonthlyChartPoint>
         get() {
             val year = currentYearKey
-            val labels = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+            val labels = listOf("জানু", "ফেব্রু", "মার্চ", "এপ্রি", "মে", "জুন", "জুলা", "আগ", "সেপ্টে", "অক্টো", "নভে", "ডিসে")
             return labels.mapIndexed { idx, label ->
                 val monthKey = "$year-${(idx + 1).toString().padStart(2, '0')}"
                 val inc = contributions.filter { it.paymentDate.startsWith(monthKey) }.sumOf { it.amount } +
@@ -154,6 +159,35 @@ data class ClubDashboardState(
                 MonthlyChartPoint(idx + 1, label, inc, exp)
             }
         }
+
+    val memberDuesStatuses: List<MemberMonthlyStatus>
+        get() = MonthlyDuesCalculator.calculateAll(
+            members = members,
+            contributions = contributions,
+            monthlyFeeDefault = config.monthlyFeeDefault,
+            currentYmKey = currentMonthKey
+        )
+
+    val dueMembersCount: Int
+        get() = memberDuesStatuses.count { it.standing == MonthlyDuesStanding.DUE }
+
+    val advanceMembersCount: Int
+        get() = memberDuesStatuses.count { it.advanceMonthKeys.isNotEmpty() }
+
+    val upToDateMembersCount: Int
+        get() = memberDuesStatuses.count { it.standing == MonthlyDuesStanding.UP_TO_DATE }
+
+    val totalDueMonthsCount: Int
+        get() = memberDuesStatuses.sumOf { it.dueMonthKeys.size }
+
+    val totalDueAmount: Double
+        get() = memberDuesStatuses.sumOf { it.dueAmount }
+
+    val totalAdvanceMonthsCount: Int
+        get() = memberDuesStatuses.sumOf { it.advanceMonthKeys.size }
+
+    val totalAdvanceAmount: Double
+        get() = memberDuesStatuses.sumOf { it.advanceAmount }
 
     val expenseByCategory: Map<ExpenseCategory, Double>
         get() {
@@ -207,7 +241,7 @@ class ClubViewModel(
                         repository.ensureClubDefaultsIfAdmin(clubUser)
                     }
                     .onFailure { err ->
-                        _feedback.tryEmit("Profile sync error: ${err.localizedMessage ?: "Unknown error"}")
+                        _feedback.tryEmit("প্রোফাইল সিঙ্ক ত্রুটি: ${err.localizedMessage ?: "অজানা ত্রুটি"}")
                     }
             }
         }
@@ -292,7 +326,7 @@ class ClubViewModel(
                 if (firestoreError == null && error is CancellationException) throw error
                 val rootError = firestoreError ?: error
                 Log.w(TAG, "Error observing club dashboard", rootError)
-                emit(UiState.Error(rootError.localizedMessage ?: "Failed to load club data"))
+                emit(UiState.Error(rootError.localizedMessage ?: "ক্লাবের তথ্য লোড করতে ব্যর্থ হয়েছে"))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -307,12 +341,14 @@ class ClubViewModel(
             try {
                 block(state.currentUser, state.config)
                     .onSuccess { _feedback.tryEmit(successMessage) }
-                    .onFailure { err -> _feedback.tryEmit(err.localizedMessage ?: "Operation failed") }
+                    .onFailure { err -> _feedback.tryEmit(err.localizedMessage ?: "কাজটি সম্পন্ন করা যায়নি") }
             } finally {
                 _busy.value = false
             }
         }
     }
+
+    private val bitmapCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
 
     suspend fun uploadImageAttachment(
         payload: CompressedAttachmentPayload,
@@ -320,12 +356,25 @@ class ClubViewModel(
         linkedId: String
     ): Result<String> {
         val actor = (uiState.value as? UiState.Success)?.data?.currentUser
-            ?: return Result.failure(IllegalStateException("User profile not loaded yet."))
-        return repository.uploadAttachment(actor, payload, linkedType, linkedId)
+            ?: return Result.failure(IllegalStateException("ইউজার প্রোফাইল এখনো লোড হয়নি।"))
+        return repository.uploadAttachment(actor, payload, linkedType, linkedId).onSuccess { attId ->
+            ImageCompressionUtil.decodeBase64Bitmap(payload.base64Data)?.let { bmp ->
+                bitmapCache[attId] = bmp
+            }
+        }
     }
 
     suspend fun loadAttachment(attachmentId: String): Result<AttachmentDocument?> =
         repository.fetchAttachment(attachmentId)
+
+    suspend fun loadAttachmentBitmap(attachmentId: String): Bitmap? {
+        if (attachmentId.isBlank()) return null
+        bitmapCache[attachmentId]?.let { return it }
+        val doc = repository.fetchAttachment(attachmentId).getOrNull() ?: return null
+        val bmp = ImageCompressionUtil.decodeBase64Bitmap(doc.base64Data) ?: return null
+        bitmapCache[attachmentId] = bmp
+        return bmp
+    }
 
     suspend fun loadMemberPrivateContact(memberId: String): Result<MemberPrivateContact?> =
         repository.getMemberPrivateContact(memberId)
@@ -342,19 +391,26 @@ class ClubViewModel(
         village: String,
         country: String,
         joiningDate: String,
+        bloodGroup: String,
+        clubDesignation: String,
+        occupation: String,
+        fatherOrSpouseName: String,
         phone: String,
         whatsapp: String,
+        emergencyContact: String,
+        dateOfBirth: String,
         address: String,
         notes: String,
         photoAttachmentId: String?
-    ) = runMutation(if (existing == null) "Member added" else "Member updated") { actor, _ ->
+    ) = runMutation(if (existing == null) "নতুন সদস্য যোগ করা হয়েছে" else "সদস্যের তথ্য হালনাগাদ হয়েছে") { actor, _ ->
         repository.saveMember(
             actor, existing, memberCode, fullName, membershipType, status,
-            village, country, joiningDate, phone, whatsapp, address, notes, photoAttachmentId
+            village, country, joiningDate, bloodGroup, clubDesignation, occupation, fatherOrSpouseName,
+            phone, whatsapp, emergencyContact, dateOfBirth, address, notes, photoAttachmentId
         )
     }
 
-    fun deleteMember(member: ClubMember) = runMutation("Member removed") { actor, _ ->
+    fun deleteMember(member: ClubMember) = runMutation("সদস্যকে তালিকা থেকে সরানো হয়েছে") { actor, _ ->
         repository.deleteMember(actor, member)
     }
 
@@ -364,7 +420,7 @@ class ClubViewModel(
         bankName: String?,
         accountNumberMasked: String?,
         openingBalance: Double
-    ) = runMutation("Account created") { actor, _ ->
+    ) = runMutation("নতুন হিসাব তৈরি হয়েছে") { actor, _ ->
         repository.createAccount(actor, name, type, bankName, accountNumberMasked, openingBalance)
     }
 
@@ -375,7 +431,7 @@ class ClubViewModel(
         date: String,
         referenceNo: String?,
         notes: String?
-    ) = runMutation("Internal account transfer completed") { actor, _ ->
+    ) = runMutation("অভ্যন্তরীণ ফান্ড ট্রান্সফার সম্পন্ন হয়েছে") { actor, _ ->
         repository.transferBetweenAccounts(actor, from, to, amount, date, referenceNo, notes)
     }
 
@@ -390,9 +446,27 @@ class ClubViewModel(
         receiptNumber: String,
         attachmentId: String?,
         notes: String?
-    ) = runMutation("Membership contribution recorded") { actor, _ ->
+    ) = runMutation("সদস্যের চাঁদা সংরক্ষিত হয়েছে") { actor, _ ->
         repository.addContribution(
             actor, member, contributionType, periodKey, amount,
+            paymentDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
+        )
+    }
+
+    fun addContributionsForPeriods(
+        member: ClubMember,
+        contributionType: String,
+        periodKeys: List<String>,
+        amountPerPeriod: Double,
+        paymentDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ) = runMutation("${member.fullName}-এর ${periodKeys.size}টি সময়ের চাঁদা সংরক্ষিত হয়েছে") { actor, _ ->
+        repository.addContributionsBatch(
+            actor, member, contributionType, periodKeys, amountPerPeriod,
             paymentDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
         )
     }
@@ -409,7 +483,7 @@ class ClubViewModel(
         receiptNumber: String,
         attachmentId: String?,
         notes: String?
-    ) = runMutation("Donation recorded") { actor, _ ->
+    ) = runMutation("অনুদান সংরক্ষিত হয়েছে") { actor, _ ->
         repository.addDonation(
             actor, donorName, memberId, amount, donationDate, purpose,
             category, paymentMethod, accountId, receiptNumber, attachmentId, notes
@@ -427,7 +501,7 @@ class ClubViewModel(
         receiptNumber: String,
         attachmentId: String?,
         notes: String?
-    ) = runMutation("Income recorded") { actor, _ ->
+    ) = runMutation("আয় সংরক্ষিত হয়েছে") { actor, _ ->
         repository.addIncomeEntry(
             actor, title, category, sourceName, amount,
             incomeDate, paymentMethod, accountId, receiptNumber, attachmentId, notes
@@ -444,7 +518,7 @@ class ClubViewModel(
         accountId: String,
         attachmentId: String?,
         notes: String?
-    ) = runMutation("Expense submitted for approval") { actor, config ->
+    ) = runMutation("অনুমোদনের জন্য খরচ জমা দেওয়া হয়েছে") { actor, config ->
         repository.submitExpense(
             actor, config, title, category, amount,
             expenseDate, description, paymentMethod, accountId, attachmentId, notes
@@ -462,7 +536,7 @@ class ClubViewModel(
         accountId: String,
         attachmentId: String?,
         notes: String?
-    ) = runMutation("Pending expense updated") { actor, _ ->
+    ) = runMutation("অপেক্ষমাণ খরচ হালনাগাদ হয়েছে") { actor, _ ->
         repository.updatePendingExpense(
             actor, expense, title, category, amount, expenseDate,
             description, paymentMethod, accountId, attachmentId, notes
@@ -477,14 +551,14 @@ class ClubViewModel(
                 repository.approveExpense(state.currentUser, expense)
                     .onSuccess { status ->
                         val msg = if (status == ExpenseStatus.APPROVED) {
-                            "${expense.expenseCode} fully approved and account updated"
+                            "${expense.expenseCode} চূড়ান্ত অনুমোদিত হয়েছে এবং হিসাব হালনাগাদ হয়েছে"
                         } else {
-                            "${expense.expenseCode} approval recorded (awaiting remaining officer approvals)"
+                            "${expense.expenseCode} অনুমোদন সংরক্ষিত (বাকি কর্মকর্তাদের অনুমোদনের অপেক্ষায়)"
                         }
                         _feedback.tryEmit(msg)
                     }
                     .onFailure { err ->
-                        _feedback.tryEmit(err.localizedMessage ?: "Approval failed")
+                        _feedback.tryEmit(err.localizedMessage ?: "অনুমোদন ব্যর্থ হয়েছে")
                     }
             } finally {
                 _busy.value = false
@@ -493,12 +567,12 @@ class ClubViewModel(
     }
 
     fun rejectExpense(expense: ExpenseRecord, reason: String) =
-        runMutation("Expense rejected") { actor, _ ->
+        runMutation("খরচ বাতিল করা হয়েছে") { actor, _ ->
             repository.rejectExpense(actor, expense, reason)
         }
 
     fun deletePendingExpense(expense: ExpenseRecord) =
-        runMutation("Pending expense deleted") { actor, _ ->
+        runMutation("অপেক্ষমাণ খরচ মুছে ফেলা হয়েছে") { actor, _ ->
             repository.deletePendingExpense(actor, expense)
         }
 
@@ -514,7 +588,7 @@ class ClubViewModel(
         beneficiaryAddress: String,
         contactNumber: String,
         confidentialNotes: String
-    ) = runMutation("Humanitarian assistance case created") { actor, _ ->
+    ) = runMutation("মানবিক সহায়তার কেস তৈরি হয়েছে") { actor, _ ->
         repository.saveHumanitarianCase(
             actor, title, category, amount, assistanceDate, description,
             accountId, attachmentId, beneficiaryName, beneficiaryAddress, contactNumber, confidentialNotes
@@ -522,7 +596,7 @@ class ClubViewModel(
     }
 
     fun updateHumanitarianStatus(caseItem: HumanitarianCase, newStatus: HumanitarianStatus) =
-        runMutation("Humanitarian case updated to ${newStatus.label}") { actor, _ ->
+        runMutation("মানবিক সহায়তার অবস্থা '${newStatus.label}'-এ হালনাগাদ হয়েছে") { actor, _ ->
             repository.updateHumanitarianStatus(actor, caseItem, newStatus)
         }
 
@@ -538,7 +612,7 @@ class ClubViewModel(
         noticeText: String,
         attendeeNames: List<String>,
         attachmentId: String?
-    ) = runMutation(if (existing == null) "Meeting scheduled" else "Meeting updated") { actor, _ ->
+    ) = runMutation(if (existing == null) "মিটিং নির্ধারিত হয়েছে" else "মিটিং তথ্য হালনাগাদ হয়েছে") { actor, _ ->
         repository.saveMeeting(
             actor, existing, title, meetingDate, meetingTime, location,
             agenda, minutes, decisions, noticeText, attendeeNames, attachmentId
@@ -550,7 +624,7 @@ class ClubViewModel(
         newRole: ClubRole,
         newPermissions: List<String>,
         active: Boolean
-    ) = runMutation("Permissions updated for ${targetUser.displayName}") { actor, _ ->
+    ) = runMutation("${targetUser.displayName}-এর পারমিশন হালনাগাদ হয়েছে") { actor, _ ->
         repository.updateUserRoleAndPermissions(actor, targetUser, newRole, newPermissions, active)
     }
 
@@ -565,7 +639,7 @@ class ClubViewModel(
         officialInviteLink: String,
         githubRepoUrl: String,
         githubApkDownloadUrl: String
-    ) = runMutation("Club rules & distribution settings saved") { actor, _ ->
+    ) = runMutation("ক্লাবের নিয়ম ও ডিস্ট্রিবিউশন সেটিংস সংরক্ষিত হয়েছে") { actor, _ ->
         repository.updateClubConfig(
             actor, currencySymbol, standardRequiredApprovals, highValueThreshold,
             highValueRequiredApprovals, requireReceiptForExpense, monthlyFeeDefault,
@@ -581,7 +655,7 @@ class ClubViewModel(
     }
 
     fun restoreFromBackupJson(jsonString: String) =
-        runMutation("Backup restored") { actor, _ ->
+        runMutation("ব্যাকআপ পুনরুদ্ধার সম্পন্ন হয়েছে") { actor, _ ->
             repository.restoreFromBackupJson(actor, jsonString)
         }
 

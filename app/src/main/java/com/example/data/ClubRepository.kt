@@ -197,7 +197,7 @@ class ClubRepository(
             configRef.set(
                 mapOf(
                     "clubId" to CLUB_ID,
-                    "clubName" to "Manikpur United Club & Probashi Sangha",
+                    "clubName" to "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ",
                     "shortName" to "MUCP",
                     "currencySymbol" to "৳",
                     "standardRequiredApprovals" to 2L,
@@ -218,7 +218,7 @@ class ClubRepository(
             cashRef.set(
                 mapOf(
                     "clubId" to CLUB_ID,
-                    "name" to "Club Cash",
+                    "name" to "ক্লাব ক্যাশ",
                     "accountType" to AccountType.CLUB_CASH.name,
                     "openingBalance" to 0.0,
                     "currentBalance" to 0.0,
@@ -234,9 +234,9 @@ class ClubRepository(
             bankRef.set(
                 mapOf(
                     "clubId" to CLUB_ID,
-                    "name" to "Club Bank Account",
+                    "name" to "ক্লাব ব্যাংক হিসাব",
                     "accountType" to AccountType.BANK_ACCOUNT.name,
-                    "bankName" to "Sonali / Islami Bank",
+                    "bankName" to "সোনালী / ইসলামী ব্যাংক",
                     "accountNumberMasked" to "****0001",
                     "openingBalance" to 0.0,
                     "currentBalance" to 0.0,
@@ -453,8 +453,14 @@ class ClubRepository(
         village: String,
         country: String,
         joiningDate: String,
+        bloodGroup: String,
+        clubDesignation: String,
+        occupation: String,
+        fatherOrSpouseName: String,
         phone: String,
         whatsapp: String,
+        emergencyContact: String,
+        dateOfBirth: String,
         address: String,
         notes: String,
         photoAttachmentId: String?
@@ -463,8 +469,13 @@ class ClubRepository(
         val path = "members/$memberId"
         return try {
             val uid = requireUserId()
-            require(fullName.trim().length >= 2) { "Member name must be at least 2 characters." }
-            require(memberCode.trim().length >= 2) { "Member ID code must be at least 2 characters." }
+            require(fullName.trim().length >= 2) { "সদস্যের নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(memberCode.trim().length >= 2) { "সদস্য কোড কমপক্ষে ২ অক্ষরের হতে হবে।" }
+
+            val cleanBlood = bloodGroup.trim().take(16)
+            val cleanDesignation = clubDesignation.trim().take(80)
+            val cleanOccupation = occupation.trim().take(80)
+            val cleanFather = fatherOrSpouseName.trim().take(100)
 
             val batch = db.batch()
             val memberRef = db.collection("members").document(memberId)
@@ -480,6 +491,10 @@ class ClubRepository(
                         "village" to village.trim().take(100),
                         "country" to country.trim().take(80),
                         "joiningDate" to joiningDate.ifBlank { todayDateStr() }.take(32),
+                        "bloodGroup" to cleanBlood.takeIf { it.isNotEmpty() },
+                        "clubDesignation" to cleanDesignation.takeIf { it.isNotEmpty() },
+                        "occupation" to cleanOccupation.takeIf { it.isNotEmpty() },
+                        "fatherOrSpouseName" to cleanFather.takeIf { it.isNotEmpty() },
                         "photoAttachmentId" to photoAttachmentId,
                         "createdByUid" to uid,
                         "createdAt" to serverTs(),
@@ -497,7 +512,11 @@ class ClubRepository(
                         "village" to village.trim().take(100),
                         "country" to country.trim().take(80),
                         "joiningDate" to joiningDate.ifBlank { todayDateStr() }.take(32),
-                        "photoAttachmentId" to (photoAttachmentId ?: existingMember.photoAttachmentId),
+                        "bloodGroup" to cleanBlood,
+                        "clubDesignation" to cleanDesignation,
+                        "occupation" to cleanOccupation,
+                        "fatherOrSpouseName" to cleanFather,
+                        "photoAttachmentId" to (photoAttachmentId ?: if (existingMember.photoAttachmentId != null) FieldValue.delete() else null),
                         "updatedAt" to serverTs()
                     )
                 )
@@ -511,6 +530,8 @@ class ClubRepository(
                     "memberId" to memberId,
                     "phone" to phone.trim().take(40),
                     "whatsapp" to whatsapp.trim().take(40),
+                    "emergencyContact" to emergencyContact.trim().take(60),
+                    "dateOfBirth" to dateOfBirth.trim().take(32),
                     "address" to address.trim().take(300),
                     "notes" to notes.trim().take(1000),
                     "linkedUserUid" to existingMember?.linkedUserUid,
@@ -524,7 +545,7 @@ class ClubRepository(
                 action = if (existingMember == null) "ADD_MEMBER" else "UPDATE_MEMBER",
                 entityType = "MEMBER",
                 recordId = memberId,
-                summary = "${if (existingMember == null) "Added" else "Updated"} member $memberCode ($fullName, $membershipType, $status)"
+                summary = "${if (existingMember == null) "নতুন সদস্য যোগ:" else "সদস্য হালনাগাদ:"} $memberCode ($fullName, $membershipType, $status)"
             )
 
             batch.commit().await()
@@ -587,7 +608,7 @@ class ClubRepository(
         val path = "accounts/$accountId"
         return try {
             val uid = requireUserId()
-            require(name.trim().length >= 2) { "Account name must be at least 2 characters." }
+            require(name.trim().length >= 2) { "হিসাবের নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
             val batch = db.batch()
             batch.set(
                 db.collection("accounts").document(accountId),
@@ -606,7 +627,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "CREATE_ACCOUNT", "ACCOUNT", accountId,
-                "Created ${accountType.label} '$name' with opening balance $openingBalance"
+                "নতুন হিসাব '${name}' (${accountType.label}), প্রারম্ভিক ব্যালেন্স $openingBalance"
             )
             batch.commit().await()
             Result.success(accountId)
@@ -631,9 +652,9 @@ class ClubRepository(
         val path = "account_transfers/$transferId"
         return try {
             val uid = requireUserId()
-            require(fromAccount.id != toAccount.id) { "Source and destination accounts must differ." }
-            require(amount > 0.0) { "Transfer amount must be greater than zero." }
-            require(fromAccount.currentBalance >= amount) { "Insufficient balance in ${fromAccount.name}." }
+            require(fromAccount.id != toAccount.id) { "প্রেরক ও প্রাপক হিসাব আলাদা হতে হবে।" }
+            require(amount > 0.0) { "ট্রান্সফারের পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
+            require(fromAccount.currentBalance >= amount) { "${fromAccount.name} হিসাবে পর্যাপ্ত ব্যালেন্স নেই।" }
 
             val batch = db.batch()
             batch.set(
@@ -690,45 +711,90 @@ class ClubRepository(
         attachmentId: String?,
         notes: String?
     ): Result<String> {
-        val docId = newDocId("con")
-        val path = "contributions/$docId"
+        return addContributionsBatch(
+            actor = actor,
+            member = member,
+            contributionType = contributionType,
+            periodKeys = listOf(periodKey),
+            amountPerPeriod = amount,
+            paymentDate = paymentDate,
+            paymentMethod = paymentMethod,
+            accountId = accountId,
+            receiptNumber = receiptNumber,
+            attachmentId = attachmentId,
+            notes = notes
+        ).map { it.firstOrNull() ?: "" }
+    }
+
+    suspend fun addContributionsBatch(
+        actor: ClubUser,
+        member: ClubMember,
+        contributionType: String,
+        periodKeys: List<String>,
+        amountPerPeriod: Double,
+        paymentDate: String,
+        paymentMethod: String,
+        accountId: String,
+        receiptNumber: String,
+        attachmentId: String?,
+        notes: String?
+    ): Result<List<String>> {
+        val cleanPeriods = periodKeys.map { it.trim().take(16) }.filter { it.isNotEmpty() }.distinct().take(24)
+        val firstId = newDocId("con")
+        val path = "contributions/$firstId"
         return try {
             val uid = requireUserId()
-            require(amount > 0.0) { "Amount must be greater than zero." }
-            val receipt = receiptNumber.trim().ifBlank { "CON-${currentMonthStamp()}-${docId.takeLast(4).uppercase()}" }
+            require(cleanPeriods.isNotEmpty()) { "অন্তত একটি মাস বা সময়কাল নির্বাচন করুন।" }
+            require(amountPerPeriod > 0.0) { "চাঁদার পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
+
+            val baseReceipt = receiptNumber.trim().ifBlank { "CON-${currentMonthStamp()}-${firstId.takeLast(4).uppercase()}" }
+            val payDate = paymentDate.ifBlank { todayDateStr() }.take(32)
+            val totalAmount = amountPerPeriod * cleanPeriods.size
+            val createdIds = mutableListOf<String>()
+
             val batch = db.batch()
-            batch.set(
-                db.collection("contributions").document(docId),
-                mapOfNonNull(
-                    "clubId" to CLUB_ID,
-                    "memberId" to member.id,
-                    "memberName" to member.fullName.take(100),
-                    "memberCode" to member.memberCode.take(32),
-                    "contributionType" to contributionType,
-                    "periodKey" to periodKey.trim().take(16),
-                    "amount" to amount,
-                    "paymentDate" to paymentDate.ifBlank { todayDateStr() }.take(32),
-                    "paymentMethod" to paymentMethod.take(40),
-                    "accountId" to accountId,
-                    "receiptNumber" to receipt.take(40),
-                    "attachmentId" to attachmentId,
-                    "notes" to notes?.trim()?.takeIf { it.isNotEmpty() }?.take(500),
-                    "createdByUid" to uid,
-                    "createdByName" to actor.displayName.take(100),
-                    "createdAt" to serverTs(),
-                    "updatedAt" to serverTs()
+            cleanPeriods.forEachIndexed { idx, period ->
+                val docId = if (idx == 0) firstId else newDocId("con")
+                createdIds.add(docId)
+                val itemReceipt = if (cleanPeriods.size == 1) {
+                    baseReceipt
+                } else {
+                    "$baseReceipt-${idx + 1}"
+                }.take(40)
+                batch.set(
+                    db.collection("contributions").document(docId),
+                    mapOfNonNull(
+                        "clubId" to CLUB_ID,
+                        "memberId" to member.id,
+                        "memberName" to member.fullName.take(100),
+                        "memberCode" to member.memberCode.take(32),
+                        "contributionType" to contributionType,
+                        "periodKey" to period,
+                        "amount" to amountPerPeriod,
+                        "paymentDate" to payDate,
+                        "paymentMethod" to paymentMethod.take(40),
+                        "accountId" to accountId,
+                        "receiptNumber" to itemReceipt,
+                        "attachmentId" to attachmentId,
+                        "notes" to notes?.trim()?.takeIf { it.isNotEmpty() }?.take(500),
+                        "createdByUid" to uid,
+                        "createdByName" to actor.displayName.take(100),
+                        "createdAt" to serverTs(),
+                        "updatedAt" to serverTs()
+                    )
                 )
-            )
+            }
+
             batch.update(
                 db.collection("accounts").document(accountId),
-                mapOf("currentBalance" to FieldValue.increment(amount), "updatedAt" to serverTs())
+                mapOf("currentBalance" to FieldValue.increment(totalAmount), "updatedAt" to serverTs())
             )
             appendAuditLogToBatch(
-                batch, actor, "ADD_CONTRIBUTION", "CONTRIBUTION", docId,
-                "Recorded $contributionType contribution ($periodKey) of $amount for ${member.fullName} [Receipt $receipt]"
+                batch, actor, "ADD_CONTRIBUTION", "CONTRIBUTION", firstId,
+                "${member.fullName}-এর ${cleanPeriods.joinToString(", ")} চাঁদা মোট $totalAmount [রশিদ $baseReceipt]"
             )
             batch.commit().await()
-            Result.success(docId)
+            Result.success(createdIds)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -755,9 +821,9 @@ class ClubRepository(
         val path = "donations/$docId"
         return try {
             val uid = requireUserId()
-            require(donorName.trim().length >= 2) { "Donor name must be at least 2 characters." }
-            require(purpose.trim().length >= 2) { "Purpose must be at least 2 characters." }
-            require(amount > 0.0) { "Amount must be greater than zero." }
+            require(donorName.trim().length >= 2) { "দাতার নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(purpose.trim().length >= 2) { "অনুদানের উদ্দেশ্য কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(amount > 0.0) { "পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
             val receipt = receiptNumber.trim().ifBlank { "DON-${currentMonthStamp()}-${docId.takeLast(4).uppercase()}" }
 
             val batch = db.batch()
@@ -788,7 +854,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "ADD_DONATION", "DONATION", docId,
-                "Recorded donation of $amount from $donorName ($category) [Receipt $receipt]"
+                "$donorName হতে অনুদান $amount ($category) [রশিদ $receipt]"
             )
             batch.commit().await()
             Result.success(docId)
@@ -817,9 +883,9 @@ class ClubRepository(
         val path = "income_entries/$docId"
         return try {
             val uid = requireUserId()
-            require(title.trim().length >= 2) { "Title must be at least 2 characters." }
-            require(sourceName.trim().length >= 2) { "Source name must be at least 2 characters." }
-            require(amount > 0.0) { "Amount must be greater than zero." }
+            require(title.trim().length >= 2) { "আয়ের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(sourceName.trim().length >= 2) { "উৎসের নাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(amount > 0.0) { "পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
             val receipt = receiptNumber.trim().ifBlank { "INC-${currentMonthStamp()}-${docId.takeLast(4).uppercase()}" }
 
             val batch = db.batch()
@@ -849,7 +915,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "ADD_INCOME", "INCOME", docId,
-                "Recorded income '$title' of $amount from $sourceName [Receipt $receipt]"
+                "আয় '$title' ($amount) — উৎস: $sourceName [রশিদ $receipt]"
             )
             batch.commit().await()
             Result.success(docId)
@@ -880,11 +946,11 @@ class ClubRepository(
         val path = "expenses/$docId"
         return try {
             val uid = requireUserId()
-            require(title.trim().length >= 2) { "Expense title must be at least 2 characters." }
-            require(description.trim().length >= 2) { "Expense description is required." }
-            require(amount > 0.0) { "Amount must be greater than zero." }
+            require(title.trim().length >= 2) { "খরচের শিরোনাম কমপক্ষে ২ অক্ষরের হতে হবে।" }
+            require(description.trim().length >= 2) { "খরচের বিবরণ লেখা আবশ্যক।" }
+            require(amount > 0.0) { "পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
             if (config.requireReceiptForExpense && attachmentId.isNullOrBlank()) {
-                return Result.failure(IllegalArgumentException("Club policy requires a bill or receipt image attachment for expenses."))
+                return Result.failure(IllegalArgumentException("ক্লাবের নিয়ম অনুযায়ী খরচের সাথে বিল/রশিদের ছবি যুক্ত করা আবশ্যক।"))
             }
 
             val requiredApprovals = if (amount >= config.highValueThreshold) {
@@ -921,7 +987,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "SUBMIT_EXPENSE", "EXPENSE", docId,
-                "Submitted expense $code '$title' for $amount (requires $requiredApprovals approvals)"
+                "খরচ জমা $code '$title' ($amount, প্রয়োজনীয় অনুমোদন ${requiredApprovals}টি)"
             )
             batch.commit().await()
             Result.success(docId)
@@ -949,7 +1015,7 @@ class ClubRepository(
         val path = "expenses/${expense.id}"
         return try {
             requireUserId()
-            require(expense.statusEnum() == ExpenseStatus.PENDING) { "Only pending expenses can be edited." }
+            require(expense.statusEnum() == ExpenseStatus.PENDING) { "শুধুমাত্র অপেক্ষমাণ খরচ সম্পাদনা করা যাবে।" }
             val batch = db.batch()
             batch.update(
                 db.collection("expenses").document(expense.id),
@@ -968,7 +1034,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "EDIT_EXPENSE", "EXPENSE", expense.id,
-                "Edited pending expense ${expense.expenseCode} ($title, $amount)"
+                "অপেক্ষমাণ খরচ হালনাগাদ ${expense.expenseCode} ($title, $amount)"
             )
             batch.commit().await()
             Result.success(Unit)
@@ -985,10 +1051,10 @@ class ClubRepository(
         return try {
             val uid = requireUserId()
             require(expense.statusEnum() in listOf(ExpenseStatus.PENDING, ExpenseStatus.PARTIALLY_APPROVED)) {
-                "Expense is already finalized."
+                "এই খরচটি ইতোমধ্যে চূড়ান্ত হয়েছে।"
             }
             if (expense.approverUids.contains(uid)) {
-                return Result.failure(IllegalStateException("You have already approved ${expense.expenseCode}. Another officer must complete the remaining approval."))
+                return Result.failure(IllegalStateException("আপনি ইতোমধ্যে ${expense.expenseCode} অনুমোদন করেছেন। অন্য একজন কর্মকর্তার অনুমোদন প্রয়োজন।"))
             }
 
             val updatedApprovers = expense.approverUids + uid
@@ -1044,8 +1110,8 @@ class ClubRepository(
         return try {
             requireUserId()
             val trimmed = reason.trim()
-            require(trimmed.length >= 3) { "Rejection reason must be at least 3 characters." }
-            val stepLabel = "REJECTED by ${actor.displayName} (${actor.roleEnum().label}) on ${todayDateStr()}: $trimmed"
+            require(trimmed.length >= 3) { "বাতিলের কারণ কমপক্ষে ৩ অক্ষরের হতে হবে।" }
+            val stepLabel = "বাতিল: ${actor.displayName} (${actor.roleEnum().label}) - ${todayDateStr()}: $trimmed"
             val updatedHistory = expense.approvalHistory + stepLabel
 
             val batch = db.batch()
@@ -1060,7 +1126,7 @@ class ClubRepository(
             )
             appendAuditLogToBatch(
                 batch, actor, "REJECT_EXPENSE", "EXPENSE", expense.id,
-                "Rejected ${expense.expenseCode} (${expense.title}): $trimmed"
+                "বাতিল ${expense.expenseCode} (${expense.title}): $trimmed"
             )
             batch.commit().await()
             Result.success(Unit)
@@ -1076,12 +1142,12 @@ class ClubRepository(
         val path = "expenses/${expense.id}"
         return try {
             requireUserId()
-            require(expense.statusEnum() == ExpenseStatus.PENDING) { "Approved or rejected expenses cannot be deleted." }
+            require(expense.statusEnum() == ExpenseStatus.PENDING) { "অনুমোদিত বা বাতিল খরচ মুছে ফেলা যাবে না।" }
             val batch = db.batch()
             batch.delete(db.collection("expenses").document(expense.id))
             appendAuditLogToBatch(
                 batch, actor, "DELETE_EXPENSE", "EXPENSE", expense.id,
-                "Deleted pending expense ${expense.expenseCode} (${expense.title})"
+                "অপেক্ষমাণ খরচ মুছে ফেলা হয়েছে ${expense.expenseCode} (${expense.title})"
             )
             batch.commit().await()
             Result.success(Unit)
@@ -1113,9 +1179,9 @@ class ClubRepository(
         val path = "humanitarian_cases/$caseId"
         return try {
             val uid = requireUserId()
-            require(title.trim().length >= 2) { "Case title is required." }
-            require(beneficiaryName.trim().length >= 2) { "Beneficiary name is required." }
-            require(amount > 0.0) { "Assistance amount must be greater than zero." }
+            require(title.trim().length >= 2) { "সহায়তার শিরোনাম লেখা আবশ্যক।" }
+            require(beneficiaryName.trim().length >= 2) { "উপকারভোগীর নাম লেখা আবশ্যক।" }
+            require(amount > 0.0) { "সহায়তার পরিমাণ শূন্যের চেয়ে বেশি হতে হবে।" }
             val code = "HUM-${currentMonthStamp()}-${caseId.takeLast(4).uppercase()}"
 
             val batch = db.batch()
@@ -1240,8 +1306,8 @@ class ClubRepository(
         val path = "meetings/$meetingId"
         return try {
             val uid = requireUserId()
-            require(title.trim().length >= 2) { "Meeting title is required." }
-            require(location.trim().length >= 2) { "Meeting location is required." }
+            require(title.trim().length >= 2) { "মিটিংয়ের শিরোনাম লেখা আবশ্যক।" }
+            require(location.trim().length >= 2) { "মিটিংয়ের স্থান লেখা আবশ্যক।" }
             val cleanAttendees = attendeeNames.map { it.trim() }.filter { it.isNotEmpty() }.take(150)
 
             val batch = db.batch()
@@ -1358,10 +1424,10 @@ class ClubRepository(
             val cleanRepoUrl = githubRepoUrl.trim().take(300)
             val cleanApkUrl = githubApkDownloadUrl.trim().take(300)
             require(cleanRepoUrl.isEmpty() || cleanRepoUrl.startsWith("https://")) {
-                "GitHub repository URL must start with https://"
+                "গিটহাব রিপোজিটরি লিংক অবশ্যই https:// দিয়ে শুরু হতে হবে।"
             }
             require(cleanApkUrl.isEmpty() || cleanApkUrl.startsWith("https://")) {
-                "GitHub APK download URL must start with https://"
+                "গিটহাব APK ডাউনলোড লিংক অবশ্যই https:// দিয়ে শুরু হতে হবে।"
             }
             val std = standardRequiredApprovals.coerceIn(1L, 8L)
             val high = highValueRequiredApprovals.coerceIn(std, 8L)
@@ -1370,7 +1436,7 @@ class ClubRepository(
                 db.collection("club_config").document("main"),
                 mapOfNonNull(
                     "clubId" to CLUB_ID,
-                    "clubName" to "Manikpur United Club & Probashi Sangha",
+                    "clubName" to "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ",
                     "shortName" to "MUCP",
                     "currencySymbol" to currencySymbol.trim().ifBlank { "৳" }.take(10),
                     "standardRequiredApprovals" to std,

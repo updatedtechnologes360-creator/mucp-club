@@ -143,7 +143,7 @@ fun AuthScreen(
                 modifier = Modifier.padding(bottom = 8.dp)
             ) {
                 Text(
-                    text = "MUCP CLOUD PORTAL",
+                    text = "MUCP ক্লাউড পোর্টাল",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -162,7 +162,7 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Unity • Brotherhood • Humanity • Trust",
+                text = "একতা • ভ্রাতৃত্ব • মানবতা • বিশ্বাস",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center
@@ -183,14 +183,14 @@ fun AuthScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Secure Member & Officer Sign-In",
+                        text = "নিরাপদ সদস্য ও কর্মকর্তা সাইন-ইন",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Access real-time club finances, member records, approvals, and humanitarian programs across your devices.",
+                        text = "আপনার ডিভাইস থেকে ক্লাবের রিয়েল-টাইম হিসাব, সদস্য তালিকা, চাঁদা, অনুমোদন ও মানবিক সহায়তা কার্যক্রম পরিচালনা করুন।",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -200,20 +200,20 @@ fun AuthScreen(
 
                     FeatureBulletRow(
                         icon = Icons.Rounded.AccountBalance,
-                        title = "Transparent Club Accounting",
-                        subtitle = "Cash, Bank, Contributions & Multi-Officer Approvals"
+                        title = "স্বচ্ছ ক্লাব হিসাব-নিকাশ",
+                        subtitle = "ক্যাশ, ব্যাংক, মাসিক চাঁদা ও বহু-কর্মকর্তার অনুমোদন"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     FeatureBulletRow(
                         icon = Icons.Rounded.VolunteerActivism,
-                        title = "Humanitarian Welfare Tracking",
-                        subtitle = "Protected beneficiary support & donation receipts"
+                        title = "মানবিক সহায়তা ও অনুদান",
+                        subtitle = "সুরক্ষিত উপকারভোগী তথ্য ও অফিসিয়াল অনুদান রশিদ"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     FeatureBulletRow(
                         icon = Icons.Rounded.VerifiedUser,
-                        title = "Role-Based Access & Audit Trail",
-                        subtitle = "Immutable activity logs & cloud backup"
+                        title = "পদভিত্তিক নিরাপত্তা ও অডিট লগ",
+                        subtitle = "অপরিবর্তনীয় কার্যবিবরণী ও ক্লাউড ব্যাকআপ"
                     )
 
                     if (!errorMessage.isNullOrBlank()) {
@@ -272,7 +272,7 @@ fun AuthScreen(
                                 strokeWidth = 2.5.dp
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(if (isAutoChecking) "Checking session..." else "Signing in...")
+                            Text(if (isAutoChecking) "সেশন যাচাই হচ্ছে..." else "সাইন-ইন হচ্ছে...")
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Lock,

@@ -171,7 +171,7 @@ fun SearchFieldBar(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    Icon(Icons.Rounded.Close, contentDescription = "সার্চ মুছুন")
                 }
             }
         },
@@ -258,18 +258,18 @@ fun MonthlyIncomeExpenseChart(
             ) {
                 Column {
                     Text(
-                        text = "Monthly Income vs Expenses",
+                        text = "মাসিক আয় বনাম ব্যয়",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "Last 6 months financial comparison",
+                        text = "গত ৬ মাসের আর্থিক তুলনা",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChartLegendDot(color = Emerald500, label = "Income")
-                    ChartLegendDot(color = RoyalBlue700, label = "Expense")
+                    ChartLegendDot(color = Emerald500, label = "আয়")
+                    ChartLegendDot(color = RoyalBlue700, label = "ব্যয়")
                 }
             }
 
@@ -334,7 +334,7 @@ fun MonthlyIncomeExpenseChart(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Peak monthly volume: ${formatCurrency(maxVal, currencySymbol)}",
+                text = "সর্বোচ্চ মাসিক লেনদেন: ${formatCurrency(maxVal, currencySymbol)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -358,11 +358,11 @@ fun FinancialTrendLineChart(
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "Yearly Financial Overview & Trends",
+                text = "বার্ষিক আর্থিক প্রবণতা",
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = "12-month cashflow trajectory (Income vs Outflow)",
+                text = "১২ মাসের আয় ও ব্যয়ের গতিপথ",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -401,14 +401,14 @@ fun FinancialTrendLineChart(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Jan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Jun", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("জানু", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("জুন", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Peak: ${formatCurrency(maxNet, currencySymbol)}",
+                    "সর্বোচ্চ: ${formatCurrency(maxNet, currencySymbol)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text("Dec", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("ডিসে", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -434,13 +434,13 @@ fun ExpenseCategoryDonutChart(
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "Expense Category Breakdown",
+                text = "খাতভিত্তিক ব্যয়ের হিসাব",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(12.dp))
             if (total <= 0.0) {
                 Text(
-                    text = "No approved expenses recorded yet.",
+                    text = "এখনও কোনো অনুমোদিত ব্যয় নেই।",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

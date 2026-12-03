@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark")
+    SYSTEM("সিস্টেম"),
+    LIGHT("লাইট"),
+    DARK("ডার্ক")
 }
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "mucp_preferences")

@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">MUCP Club</string>
-    <string name="club_full_name">Manikpur United Club &amp; Probashi Sangha</string>
-    <string name="club_short_name">MUCP</string>
-    <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="cd_club_logo">Manikpur United Club &amp; Probashi Sangha official logo</string>
-    <string name="cd_toggle_theme">Toggle dark or light theme</string>
-    <string name="cd_sign_out">Sign out</string>
-    <string name="cd_add_record">Add record</string>
-    <string name="cd_search">Search</string>
-    <string name="cd_attachment">Attachment preview</string>
-    <string name="cd_back">Navigate back</string>
+    <string name="club_full_name">মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ</string>
+    <string name="club_short_name">MUCP ক্লাব</string>
+    <string name="sign_in_with_google">Google দিয়ে সাইন-ইন করুন</string>
+    <string name="cd_club_logo">মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘের অফিসিয়াল লোগো</string>
+    <string name="cd_toggle_theme">ডার্ক বা লাইট থিম পরিবর্তন করুন</string>
+    <string name="cd_sign_out">সাইন-আউট করুন</string>
+    <string name="cd_add_record">নতুন তথ্য যোগ করুন</string>
+    <string name="cd_search">খুঁজুন</string>
+    <string name="cd_attachment">সংযুক্ত ছবি দেখুন</string>
+    <string name="cd_back">পিছনে যান</string>
 </resources>

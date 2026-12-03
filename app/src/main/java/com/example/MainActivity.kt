@@ -196,14 +196,14 @@ private fun FirebaseConfigMissingScreen() {
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Firebase Configuration Required",
+                    text = "Firebase কনফিগারেশন প্রয়োজন",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "This APK was built on GitHub without google-services.json.\n\nTo enable login and cloud sync:\n1. Open GitHub Repo -> Settings -> Secrets and variables -> Actions\n2. Add GOOGLE_SERVICES_JSON (content of app/google-services.json) and DEBUG_KEYSTORE_BASE64\n3. Re-run the Build MUCP Club APK workflow and install the updated APK.",
+                    text = "এই APK-টি GitHub-এ google-services.json ছাড়া তৈরি হয়েছে।\n\nলগইন ও ক্লাউড ডাটা চালু করতে:\n১. GitHub Repo -> Settings -> Secrets and variables -> Actions খুলুন\n২. GOOGLE_SERVICES_JSON এবং DEBUG_KEYSTORE_BASE64 সেভ করুন\n৩. Build MUCP Club APK workflow আবার চালিয়ে নতুন APK ইনস্টল করুন।",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Start

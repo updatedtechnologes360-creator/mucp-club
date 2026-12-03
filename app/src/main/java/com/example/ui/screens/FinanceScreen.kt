@@ -70,6 +70,8 @@ import com.example.model.ExpenseCategory
 import com.example.model.ExpenseRecord
 import com.example.model.ExpenseStatus
 import com.example.model.MemberStatus
+import com.example.model.MonthlyDuesCalculator
+import com.example.model.MonthlyDuesStanding
 import com.example.ui.components.AttachmentChipButton
 import com.example.ui.components.AttachmentViewerDialog
 import com.example.ui.components.EmptyStateCard
@@ -91,11 +93,19 @@ import com.example.ui.viewmodel.formatCurrency
 
 enum class FinanceActionRequest {
     NONE,
+    VIEW_CONTRIBUTIONS,
     ADD_CONTRIBUTION,
     ADD_DONATION,
     ADD_INCOME,
     ADD_EXPENSE,
     REVIEW_APPROVALS
+}
+
+private enum class ContributionSubTab {
+    ALL_MEMBERS,
+    DUE_ONLY,
+    ADVANCE_ONLY,
+    RECEIPTS
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,7 +117,7 @@ fun FinanceScreen(
     onConsumeRequest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val tabs = listOf("Contributions", "Donations", "Income", "Expenses & Approvals", "Cash & Bank")
+    val tabs = listOf("মাসিক চাঁদা", "ডোনেশন", "অন্যান্য আয়", "ব্যয় ও অনুমোদন", "ক্যাশ ও ব্যাংক")
     var selectedTab by remember { mutableIntStateOf(0) }
 
     var showAddContribution by remember { mutableStateOf(false) }
@@ -122,6 +132,10 @@ fun FinanceScreen(
 
     LaunchedEffect(initialRequest) {
         when (initialRequest) {
+            FinanceActionRequest.VIEW_CONTRIBUTIONS -> {
+                selectedTab = 0
+                onConsumeRequest()
+            }
             FinanceActionRequest.ADD_CONTRIBUTION -> {
                 selectedTab = 0
                 preselectedMemberForContribution = null
@@ -249,20 +263,27 @@ private fun ContributionsTab(
 ) {
     val currency = state.config.currencySymbol
     val canAdd = state.currentUser.hasPermission(ClubPermission.ADD_INCOME)
-    var periodFilter by remember { mutableStateOf(state.currentMonthKey) }
-    var showUnpaidOnly by remember { mutableStateOf(false) }
+    val canViewFin = state.currentUser.hasPermission(ClubPermission.VIEW_FINANCIALS)
+    var periodFilter by remember { mutableStateOf("") }
+    var subTab by remember(canViewFin) {
+        mutableStateOf(if (canViewFin) ContributionSubTab.ALL_MEMBERS else ContributionSubTab.RECEIPTS)
+    }
 
-    val activeMembers = remember(state.members) {
-        state.members.filter { it.statusEnum() == MemberStatus.ACTIVE }
+    val activeMemberStatuses = remember(state.memberDuesStatuses) {
+        state.memberDuesStatuses.filter { it.member.statusEnum() == MemberStatus.ACTIVE }
     }
-    val paidMemberIds = remember(state.contributions, periodFilter) {
-        state.contributions.filter { periodFilter.isBlank() || it.periodKey == periodFilter }.map { it.memberId }.toSet()
+    val dueStatuses = remember(activeMemberStatuses) {
+        activeMemberStatuses.filter { it.standing == MonthlyDuesStanding.DUE }
+            .sortedByDescending { it.dueMonthKeys.size }
     }
-    val unpaidMembers = remember(activeMembers, paidMemberIds) {
-        activeMembers.filter { it.id !in paidMemberIds }
+    val advanceStatuses = remember(activeMemberStatuses) {
+        activeMemberStatuses.filter { it.advanceMonthKeys.isNotEmpty() }
+            .sortedByDescending { it.advanceMonthKeys.size }
     }
+
     val filteredRecords = remember(state.contributions, periodFilter) {
-        if (periodFilter.isBlank()) state.contributions else state.contributions.filter { it.periodKey.startsWith(periodFilter) }
+        val p = periodFilter.trim()
+        if (p.isBlank()) state.contributions else state.contributions.filter { it.periodKey.startsWith(p) }
     }
 
     LazyColumn(
@@ -273,10 +294,10 @@ private fun ContributionsTab(
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("Membership Contributions", style = MaterialTheme.typography.titleLarge)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("সদস্যদের মাসিক ও বার্ষিক চাঁদা", style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Total: ${formatCurrency(state.totalContributions, currency)} • ${paidMemberIds.size}/${activeMembers.size} paid ($periodFilter)",
+                                "মোট আদায়: ${formatCurrency(state.totalContributions, currency)} • মাসিক হার: ${formatCurrency(state.config.monthlyFeeDefault, currency)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -285,51 +306,138 @@ private fun ContributionsTab(
                             Button(onClick = { onAddContribution(null) }, modifier = Modifier.testTag("add_contribution_button")) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Record")
+                                Text("চাঁদা আদায়")
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+
+                    if (canViewFin) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatusPill(
+                                "বাকি আছে: ${MonthlyDuesCalculator.toBanglaDigits(dueStatuses.size.toString())} জন (${formatCurrency(state.totalDueAmount, currency)})",
+                                RoseContainer,
+                                RoseError
+                            )
+                            StatusPill(
+                                "অগ্রিম দিছে: ${MonthlyDuesCalculator.toBanglaDigits(advanceStatuses.size.toString())} জন (${formatCurrency(state.totalAdvanceAmount, currency)})",
+                                Emerald100,
+                                Emerald700
+                            )
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = subTab == ContributionSubTab.ALL_MEMBERS,
+                                onClick = { subTab = ContributionSubTab.ALL_MEMBERS },
+                                label = { Text("সদস্য হিসাব (${activeMemberStatuses.size})") }
+                            )
+                            FilterChip(
+                                selected = subTab == ContributionSubTab.DUE_ONLY,
+                                onClick = { subTab = ContributionSubTab.DUE_ONLY },
+                                label = { Text("বাকি আছে (${dueStatuses.size})") }
+                            )
+                            FilterChip(
+                                selected = subTab == ContributionSubTab.ADVANCE_ONLY,
+                                onClick = { subTab = ContributionSubTab.ADVANCE_ONLY },
+                                label = { Text("অগ্রিম দিছে (${advanceStatuses.size})") }
+                            )
+                            FilterChip(
+                                selected = subTab == ContributionSubTab.RECEIPTS,
+                                onClick = { subTab = ContributionSubTab.RECEIPTS },
+                                label = { Text("জমা রশিদ (${filteredRecords.size})") }
+                            )
+                        }
+                    }
+
+                    if (subTab == ContributionSubTab.RECEIPTS) {
                         OutlinedTextField(
                             value = periodFilter,
                             onValueChange = { periodFilter = it },
-                            label = { Text("Period Filter (YYYY-MM or YYYY)") },
+                            label = { Text("মাস বা বছর ফিল্টার (যেমন YYYY-MM বা YYYY)") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = showUnpaidOnly,
-                            onClick = { showUnpaidOnly = !showUnpaidOnly },
-                            label = { Text("Unpaid (${unpaidMembers.size})") }
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
         }
 
-        if (showUnpaidOnly) {
-            if (unpaidMembers.isEmpty()) {
+        if (canViewFin && subTab != ContributionSubTab.RECEIPTS) {
+            val targetList = when (subTab) {
+                ContributionSubTab.ALL_MEMBERS -> activeMemberStatuses
+                ContributionSubTab.DUE_ONLY -> dueStatuses
+                ContributionSubTab.ADVANCE_ONLY -> advanceStatuses
+                ContributionSubTab.RECEIPTS -> emptyList()
+            }
+            if (targetList.isEmpty()) {
                 item {
-                    EmptyStateCard(Icons.Rounded.CheckCircle, "All Active Members Paid", "Every active member has contributed for $periodFilter.")
+                    val emptyTitle = when (subTab) {
+                        ContributionSubTab.DUE_ONLY -> "কারও মাসিক চাঁদা বাকি নেই"
+                        ContributionSubTab.ADVANCE_ONLY -> "এখনো কেউ অগ্রিম চাঁদা দেয়নি"
+                        else -> "কোনো সক্রিয় সদস্য পাওয়া যায়নি"
+                    }
+                    EmptyStateCard(Icons.Rounded.CheckCircle, emptyTitle, "সকল সক্রিয় সদস্যের মাসিক চাঁদার অবস্থা এখানে দেখানো হয়।")
                 }
             } else {
-                items(unpaidMembers, key = { it.id }) { member ->
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(member.fullName, style = MaterialTheme.typography.titleSmall)
-                                Text("${member.memberCode} • ${member.typeEnum().label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                items(targetList, key = { it.member.id }) { st ->
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(st.member.fullName, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "${st.member.memberCode} • ${st.member.typeEnum().label} • যোগদান ${st.member.joiningDate}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (canAdd) {
+                                    OutlinedButton(onClick = { onAddContribution(st.member) }) {
+                                        Text("চাঁদা নিন")
+                                    }
+                                }
                             }
-                            if (canAdd) {
-                                OutlinedButton(onClick = { onAddContribution(member) }) { Text("Collect") }
-                            } else {
-                                StatusPill("Unpaid", GoldContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                when {
+                                    st.dueMonthKeys.isNotEmpty() -> {
+                                        StatusPill(
+                                            "${MonthlyDuesCalculator.toBanglaDigits(st.dueMonthKeys.size.toString())} মাস বাকি • ${formatCurrency(st.dueAmount, currency)}",
+                                            RoseContainer,
+                                            RoseError
+                                        )
+                                    }
+                                    st.advanceMonthKeys.isEmpty() -> {
+                                        StatusPill("চলতি মাস পর্যন্ত হালনাগাদ", RoyalBlue100, RoyalBlue900)
+                                    }
+                                }
+                                if (st.advanceMonthKeys.isNotEmpty()) {
+                                    StatusPill(
+                                        "${MonthlyDuesCalculator.toBanglaDigits(st.advanceMonthKeys.size.toString())} মাস অগ্রিম • ${formatCurrency(st.advanceAmount, currency)}",
+                                        Emerald100,
+                                        Emerald700
+                                    )
+                                }
+                            }
+
+                            if (st.dueMonthKeys.isNotEmpty()) {
+                                val dueMonthsStr = st.dueMonthKeys.joinToString(", ") { MonthlyDuesCalculator.formatMonthLabel(it) }
+                                Text(
+                                    "বকেয়া মাস: $dueMonthsStr",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RoseError
+                                )
+                            }
+                            if (st.advanceMonthKeys.isNotEmpty()) {
+                                val advMonthsStr = st.advanceMonthKeys.joinToString(", ") { MonthlyDuesCalculator.formatMonthLabel(it) }
+                                Text(
+                                    "অগ্রিম পরিশোধিত মাস: $advMonthsStr",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Emerald700
+                                )
                             }
                         }
                     }
@@ -337,7 +445,7 @@ private fun ContributionsTab(
             }
         } else if (filteredRecords.isEmpty()) {
             item {
-                EmptyStateCard(Icons.Rounded.Savings, "No Contributions Found", "Record monthly or annual contributions using the Record button.")
+                EmptyStateCard(Icons.Rounded.Savings, "কোনো চাঁদার রশিদ পাওয়া যায়নি", "উপরের 'চাঁদা আদায়' বোতাম থেকে মাসিক বা বার্ষিক চাঁদা সংরক্ষণ করুন।")
             }
         } else {
             items(filteredRecords, key = { it.id }) { item ->
@@ -346,7 +454,11 @@ private fun ContributionsTab(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${item.memberName} (${item.memberCode})", style = MaterialTheme.typography.titleSmall)
-                                Text("${item.periodKey} • ${item.typeEnum().label} • ${item.paymentDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "${MonthlyDuesCalculator.formatMonthLabel(item.periodKey)} • ${item.typeEnum().label} • তারিখ: ${item.paymentDate}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Text(
                                 formatCurrency(item.amount, currency),
@@ -356,7 +468,12 @@ private fun ContributionsTab(
                             )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatusPill("Paid", Emerald100, Emerald700)
+                            val isAdvance = item.periodKey > state.currentMonthKey && item.periodKey.length == 7
+                            StatusPill(
+                                if (isAdvance) "অগ্রিম পরিশোধিত" else "পরিশোধিত",
+                                Emerald100,
+                                Emerald700
+                            )
                             StatusPill(item.receiptNumber, RoyalBlue100, RoyalBlue900)
                             Text(item.paymentMethod, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
                         }
@@ -400,33 +517,33 @@ private fun DonationsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("Donations Ledger", style = MaterialTheme.typography.titleLarge)
-                        Text("Total Received: ${formatCurrency(state.totalDonations, currency)} (${state.donations.size} donations)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("অনুদান হিসাব (ডোনেশন)", style = MaterialTheme.typography.titleLarge)
+                        Text("মোট প্রাপ্ত: ${formatCurrency(state.totalDonations, currency)} (${state.donations.size}টি অনুদান)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (canAdd) {
                         Button(onClick = onAddDonation, modifier = Modifier.testTag("add_donation_button")) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Donate")
+                            Text("অনুদান যোগ")
                         }
                     }
                 }
             }
         }
         item {
-            SearchFieldBar(query, { query = it }, "Search donor, purpose, or receipt #...", "donation_search_input")
+            SearchFieldBar(query, { query = it }, "দাতার নাম, উদ্দেশ্য বা রশিদ নম্বর খুঁজুন...", "donation_search_input")
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("All") })
+                FilterChip(selected = selectedCategory == null, onClick = { selectedCategory = null }, label = { Text("সকল") })
                 DonationCategory.entries.forEach { cat ->
                     FilterChip(selected = selectedCategory == cat, onClick = { selectedCategory = cat }, label = { Text(cat.label) })
                 }
             }
         }
         if (filtered.isEmpty()) {
-            item { EmptyStateCard(Icons.Rounded.Favorite, "No Donations Found", "Record member or public donations to build club and humanitarian funds.") }
+            item { EmptyStateCard(Icons.Rounded.Favorite, "কোনো অনুদান পাওয়া যায়নি", "ক্লাব ও মানবিক তহবিলের জন্য সদস্য বা শুভাকাঙ্ক্ষীদের অনুদান যোগ করুন।") }
         } else {
             items(filtered, key = { it.id }) { don ->
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -450,26 +567,26 @@ private fun DonationsTab(
                             }
                             TextButton(onClick = {
                                 val receiptTable = ReportTable(
-                                    title = "Official Donation Receipt",
-                                    subtitle = "Receipt #${don.receiptNumber}",
-                                    columns = listOf("Field", "Details"),
+                                    title = "অফিসিয়াল অনুদান রশিদ",
+                                    subtitle = "রশিদ নং #${don.receiptNumber}",
+                                    columns = listOf("তথ্য", "বিবরণ"),
                                     rows = listOf(
-                                        listOf("Donor Name", don.donorName),
-                                        listOf("Donation Date", don.donationDate),
-                                        listOf("Category", don.categoryEnum().label),
-                                        listOf("Purpose", don.purpose),
-                                        listOf("Payment Method", don.paymentMethod),
-                                        listOf("Amount", formatCurrency(don.amount, currency)),
-                                        listOf("Recorded By", don.createdByName)
+                                        listOf("দাতার নাম", don.donorName),
+                                        listOf("অনুদানের তারিখ", don.donationDate),
+                                        listOf("ক্যাটাগরি", don.categoryEnum().label),
+                                        listOf("উদ্দেশ্য", don.purpose),
+                                        listOf("পরিশোধের মাধ্যম", don.paymentMethod),
+                                        listOf("পরিমাণ", formatCurrency(don.amount, currency)),
+                                        listOf("সংগ্রহকারী", don.createdByName)
                                     ),
-                                    summaryLines = listOf("Official Acknowledged Amount" to formatCurrency(don.amount, currency))
+                                    summaryLines = listOf("গৃহীত অনুদানের পরিমাণ" to formatCurrency(don.amount, currency))
                                 )
                                 ExportManager.buildA4PdfFile(context, "Receipt_${don.receiptNumber}", receiptTable)
-                                    .onSuccess { ExportManager.printPdfFile(context, it, "Donation Receipt ${don.receiptNumber}") }
+                                    .onSuccess { ExportManager.printPdfFile(context, it, "অনুদান রশিদ ${don.receiptNumber}") }
                             }) {
                                 Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Receipt")
+                                Text("রশিদ")
                             }
                         }
                         AttachmentChipButton(don.attachmentId, onViewAttachment)
@@ -493,22 +610,22 @@ private fun IncomeTab(
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Other Club Income", style = MaterialTheme.typography.titleLarge)
-                        Text("Total Other Income: ${formatCurrency(state.totalOtherIncome, currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("ক্লাবের অন্যান্য আয়", style = MaterialTheme.typography.titleLarge)
+                        Text("মোট অন্যান্য আয়: ${formatCurrency(state.totalOtherIncome, currency)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (canAdd) {
                         Button(onClick = onAddIncome, modifier = Modifier.testTag("add_income_button")) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Income")
+                            Text("আয় যোগ")
                         }
                     }
                 }
             }
         }
         if (state.incomes.isEmpty()) {
-            item { EmptyStateCard(Icons.Rounded.Payments, "No Other Income Entries", "Record event income, fundraising, sponsorships, or bank profit.") }
+            item { EmptyStateCard(Icons.Rounded.Payments, "অন্যান্য আয়ের কোনো এন্ট্রি নেই", "অনুষ্ঠানের আয়, স্পন্সরশিপ বা ব্যাংকের মুনাফা এখানে যোগ করুন।") }
         } else {
             items(state.incomes, key = { it.id }) { inc ->
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -516,7 +633,7 @@ private fun IncomeTab(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(inc.title, style = MaterialTheme.typography.titleSmall)
-                                Text("${inc.category} • From: ${inc.sourceName} • ${inc.incomeDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${inc.category} • উৎস: ${inc.sourceName} • ${inc.incomeDate}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
                                 formatCurrency(inc.amount, currency),
@@ -572,9 +689,9 @@ private fun ExpensesApprovalsTab(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Expenses & Multi-Officer Approvals", style = MaterialTheme.typography.titleLarge)
+                            Text("খরচ ও বহুমুখী কর্মকর্তা অনুমোদন", style = MaterialTheme.typography.titleLarge)
                             Text(
-                                "Rule: ${state.config.standardRequiredApprovals} approvals standard, ${state.config.highValueRequiredApprovals} for >= ${formatCurrency(state.config.highValueThreshold, currency)}",
+                                "নিয়ম: সাধারণ খরচে ${state.config.standardRequiredApprovals} জন, এবং ${formatCurrency(state.config.highValueThreshold, currency)}+ খরচে ${state.config.highValueRequiredApprovals} জন কর্মকর্তার অনুমোদন প্রয়োজন",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -583,17 +700,17 @@ private fun ExpensesApprovalsTab(
                             Button(onClick = onAddExpense, modifier = Modifier.testTag("add_expense_button")) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Expense")
+                                Text("খরচ যোগ")
                             }
                         }
                     }
                 }
             }
         }
-        item { SearchFieldBar(query, { query = it }, "Search expense title, ID, or submitter...", "expense_search_input") }
+        item { SearchFieldBar(query, { query = it }, "খরচের শিরোনাম, কোড বা জমাদাতার নাম খুঁজুন...", "expense_search_input") }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = statusFilter == null, onClick = { statusFilter = null }, label = { Text("All Statuses") })
+                FilterChip(selected = statusFilter == null, onClick = { statusFilter = null }, label = { Text("সব অবস্থা") })
                 ExpenseStatus.entries.forEach { st ->
                     FilterChip(selected = statusFilter == st, onClick = { statusFilter = st }, label = { Text(st.label) })
                 }
@@ -601,7 +718,7 @@ private fun ExpensesApprovalsTab(
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = catFilter == null, onClick = { catFilter = null }, label = { Text("All Categories") })
+                FilterChip(selected = catFilter == null, onClick = { catFilter = null }, label = { Text("সব ক্যাটাগরি") })
                 ExpenseCategory.entries.forEach { cat ->
                     FilterChip(selected = catFilter == cat, onClick = { catFilter = cat }, label = { Text(cat.label) })
                 }
@@ -609,7 +726,7 @@ private fun ExpensesApprovalsTab(
         }
 
         if (filtered.isEmpty()) {
-            item { EmptyStateCard(Icons.Rounded.ReceiptLong, "No Expenses Match Filters", "Submit an expense or clear active filters.") }
+            item { EmptyStateCard(Icons.Rounded.ReceiptLong, "কোনো খরচ পাওয়া যায়নি", "নতুন খরচ জমা দিন অথবা ফিল্টার পরিষ্কার করুন।") }
         } else {
             items(filtered, key = { it.id }) { exp ->
                 val status = exp.statusEnum()
@@ -632,7 +749,7 @@ private fun ExpensesApprovalsTab(
                             )
                         }
                         Text(exp.description, style = MaterialTheme.typography.bodySmall)
-                        Text("Submitted by ${exp.submittedByName} • ${exp.paymentMethod}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("জমা দিয়েছেন: ${exp.submittedByName} • ${exp.paymentMethod}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val (bg, fg) = when (status) {
@@ -643,7 +760,7 @@ private fun ExpensesApprovalsTab(
                             }
                             StatusPill(status.label, bg, fg)
                             Text(
-                                "${exp.approverUids.size} / ${exp.requiredApprovals} Officer Approvals",
+                                "${exp.approverUids.size} / ${exp.requiredApprovals} জন অনুমোদন",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily)
                             )
                         }
@@ -661,7 +778,7 @@ private fun ExpensesApprovalsTab(
                         if (exp.approvalHistory.isNotEmpty()) {
                             Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Approval Trail", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    Text("অনুমোদনের বিবরণ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     exp.approvalHistory.forEach { step ->
                                         Text("• $step", style = MaterialTheme.typography.bodySmall)
                                     }
@@ -680,10 +797,10 @@ private fun ExpensesApprovalsTab(
                                 ) {
                                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Approve")
+                                    Text("অনুমোদন দিন")
                                 }
                             } else if (!isFinalized && alreadyApproved) {
-                                StatusPill("Your approval recorded", Emerald100, Emerald700)
+                                StatusPill("আপনার অনুমোদন সম্পন্ন", Emerald100, Emerald700)
                             }
                             if (!isFinalized && canApprove) {
                                 OutlinedButton(
@@ -695,14 +812,14 @@ private fun ExpensesApprovalsTab(
                                 ) {
                                     Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Reject")
+                                    Text("বাতিল করুন")
                                 }
                             }
                             if (status == ExpenseStatus.PENDING && canEdit) {
                                 TextButton(onClick = { onEditExpense(exp) }) {
                                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Edit")
+                                    Text("সম্পাদনা")
                                 }
                             }
                             if (status == ExpenseStatus.PENDING && canDelete) {
@@ -712,7 +829,7 @@ private fun ExpensesApprovalsTab(
                                 ) {
                                     Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Delete")
+                                    Text("মুছে ফেলুন")
                                 }
                             }
                         }
@@ -725,14 +842,14 @@ private fun ExpensesApprovalsTab(
     rejectingExpense?.let { exp ->
         AlertDialog(
             onDismissRequest = { rejectingExpense = null },
-            title = { Text("Reject ${exp.expenseCode}") },
+            title = { Text("${exp.expenseCode} বাতিল করুন") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Please enter an audit reason for rejecting '${exp.title}':", style = MaterialTheme.typography.bodySmall)
+                    Text("'${exp.title}' খরচটি বাতিল করার কারণ লিখুন:", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = rejectionReason,
                         onValueChange = { rejectionReason = it },
-                        label = { Text("Rejection Reason *") },
+                        label = { Text("বাতিলের কারণ *") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -745,9 +862,9 @@ private fun ExpensesApprovalsTab(
                     },
                     enabled = rejectionReason.trim().length >= 3,
                     colors = ButtonDefaults.buttonColors(containerColor = RoseError)
-                ) { Text("Confirm Reject") }
+                ) { Text("বাতিল নিশ্চিত করুন") }
             },
-            dismissButton = { TextButton(onClick = { rejectingExpense = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { rejectingExpense = null }) { Text("বন্ধ করুন") } }
         )
     }
 }
@@ -770,9 +887,9 @@ private fun AccountsAndTransfersTab(
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Cash & Bank Management", style = MaterialTheme.typography.titleLarge)
+                    Text("ক্যাশ ও ব্যাংক হিসাব পরিচালনা", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Combined Balance: ${formatCurrency(actualTotal, currency)} across ${state.accounts.size} accounts",
+                        "${state.accounts.size}টি হিসাবে মোট ব্যালেন্স: ${formatCurrency(actualTotal, currency)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -781,12 +898,12 @@ private fun AccountsAndTransfersTab(
                             Button(onClick = onTransfer, modifier = Modifier.testTag("account_transfer_button")) {
                                 Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Account Transfer")
+                                Text("হিসাব ট্রান্সফার")
                             }
                             OutlinedButton(onClick = onCreateAccount, modifier = Modifier.testTag("create_account_button")) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("New Account")
+                                Text("নতুন হিসাব")
                             }
                         }
                     }
@@ -813,7 +930,7 @@ private fun AccountsAndTransfersTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text("Opening: ${formatCurrency(acc.openingBalance, currency)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("প্রারম্ভিক ব্যালেন্স: ${formatCurrency(acc.openingBalance, currency)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text(
@@ -829,15 +946,15 @@ private fun AccountsAndTransfersTab(
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Ledger Reconciliation Summary", style = MaterialTheme.typography.titleMedium)
-                    ReconcileRow("Total Opening Balances", formatCurrency(openingTotal, currency))
-                    ReconcileRow("(+) Total Recorded Income", formatCurrency(state.totalIncome, currency))
-                    ReconcileRow("(-) Total Approved Expenses & Aid", formatCurrency(state.totalExpenses, currency))
+                    Text("হিসাব মিলানো (রিকনসিলিয়েশন)", style = MaterialTheme.typography.titleMedium)
+                    ReconcileRow("মোট প্রারম্ভিক ব্যালেন্স", formatCurrency(openingTotal, currency))
+                    ReconcileRow("(+) মোট সংরক্ষিত আয়", formatCurrency(state.totalIncome, currency))
+                    ReconcileRow("(-) মোট অনুমোদিত ব্যয় ও সহায়তা", formatCurrency(state.totalExpenses, currency))
                     HorizontalDivider()
-                    ReconcileRow("Expected Closing Balance", formatCurrency(expectedClosing, currency))
-                    ReconcileRow("Actual Account Balances", formatCurrency(actualTotal, currency))
+                    ReconcileRow("প্রত্যাশিত সমাপনী ব্যালেন্স", formatCurrency(expectedClosing, currency))
+                    ReconcileRow("প্রকৃত হিসাব ব্যালেন্স", formatCurrency(actualTotal, currency))
                     ReconcileRow(
-                        "Reconciliation Variance",
+                        "হিসাবের পার্থক্য",
                         formatCurrency(variance, currency),
                         highlightColor = if (kotlin.math.abs(variance) < 0.01) Emerald600 else GoldAccent
                     )
@@ -846,10 +963,10 @@ private fun AccountsAndTransfersTab(
         }
 
         item {
-            Text("Internal Account Transfers (${state.transfers.size})", style = MaterialTheme.typography.titleMedium)
+            Text("অভ্যন্তরীণ ফান্ড ট্রান্সফার (${state.transfers.size})", style = MaterialTheme.typography.titleMedium)
         }
         if (state.transfers.isEmpty()) {
-            item { EmptyStateCard(Icons.Rounded.SwapHoriz, "No Internal Transfers", "Transfers between Club Cash and Bank Account appear here without affecting income or expense totals.") }
+            item { EmptyStateCard(Icons.Rounded.SwapHoriz, "কোনো অভ্যন্তরীণ ট্রান্সফার নেই", "ক্লাব ক্যাশ ও ব্যাংক হিসাবের মধ্যে ফান্ড ট্রান্সফার করলে আয় বা ব্যয়ের হিসেবে প্রভাব না ফেলে এখানে দেখা যাবে।") }
         } else {
             items(state.transfers, key = { it.id }) { tr ->
                 Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -862,7 +979,7 @@ private fun AccountsAndTransfersTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${tr.fromAccountName} -> ${tr.toAccountName}", style = MaterialTheme.typography.titleSmall)
-                            Text("${tr.transferDate} • Ref: ${tr.referenceNo ?: "—"} • ${tr.createdByName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${tr.transferDate} • রেফারেন্স: ${tr.referenceNo ?: "—"} • ${tr.createdByName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
                             formatCurrency(tr.amount, currency),

@@ -89,13 +89,13 @@ enum class MucpDestination(
     val icon: ImageVector,
     val testTag: String
 ) {
-    DASHBOARD("Dashboard", Icons.Rounded.Dashboard, "nav_dashboard"),
-    MEMBERS("Members", Icons.Rounded.Groups, "nav_members"),
-    FINANCE("Finance", Icons.Rounded.AccountBalanceWallet, "nav_finance"),
-    HUMANITARIAN("Aid", Icons.Rounded.VolunteerActivism, "nav_humanitarian"),
-    MEETINGS("Meetings", Icons.Rounded.Event, "nav_meetings"),
-    REPORTS("Reports", Icons.Rounded.Assessment, "nav_reports"),
-    ADMIN("Admin", Icons.Rounded.AdminPanelSettings, "nav_admin")
+    DASHBOARD("ড্যাশবোর্ড", Icons.Rounded.Dashboard, "nav_dashboard"),
+    MEMBERS("সদস্য", Icons.Rounded.Groups, "nav_members"),
+    FINANCE("হিসাব", Icons.Rounded.AccountBalanceWallet, "nav_finance"),
+    HUMANITARIAN("সহায়তা", Icons.Rounded.VolunteerActivism, "nav_humanitarian"),
+    MEETINGS("মিটিং", Icons.Rounded.Event, "nav_meetings"),
+    REPORTS("রিপোর্ট", Icons.Rounded.Assessment, "nav_reports"),
+    ADMIN("অ্যাডমিন", Icons.Rounded.AdminPanelSettings, "nav_admin")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -238,8 +238,8 @@ fun MucpAuthenticatedRoot(
                             selected = isMoreActive,
                             onClick = { showMoreSheet = true },
                             modifier = Modifier.testTag("nav_more"),
-                            icon = { Icon(Icons.Rounded.Apps, contentDescription = "More modules") },
-                            label = { Text("More") }
+                            icon = { Icon(Icons.Rounded.Apps, contentDescription = "আরও মেনু") },
+                            label = { Text("আরও") }
                         )
                     }
                 }
@@ -291,7 +291,7 @@ fun MucpAuthenticatedRoot(
                                         )
                                     }
                                     CircularProgressIndicator()
-                                    Text("Syncing MUCP Cloud Ledger...", style = MaterialTheme.typography.titleSmall)
+                                    Text("MUCP ক্লাউড হিসাব লোড হচ্ছে...", style = MaterialTheme.typography.titleSmall)
                                 }
                             }
                         }
@@ -304,7 +304,7 @@ fun MucpAuthenticatedRoot(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Unable to sync club workspace", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                                        Text("ক্লাবের তথ্য লোড করা যায়নি", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                                         Text(s.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                                     }
                                 }
@@ -339,6 +339,10 @@ fun MucpAuthenticatedRoot(
                                     onNavigateToReports = { currentDest = MucpDestination.REPORTS },
                                     onNavigateToApprovals = {
                                         financeRequest = FinanceActionRequest.REVIEW_APPROVALS
+                                        currentDest = MucpDestination.FINANCE
+                                    },
+                                    onNavigateToContributions = {
+                                        financeRequest = FinanceActionRequest.VIEW_CONTRIBUTIONS
                                         currentDest = MucpDestination.FINANCE
                                     },
                                     onNavigateToMeetings = { currentDest = MucpDestination.MEETINGS },
@@ -391,15 +395,15 @@ fun MucpAuthenticatedRoot(
         ModalBottomSheet(onDismissRequest = { showMoreSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 Text(
-                    text = "Club Governance & Tools",
+                    text = "ক্লাব পরিচালনা ও অন্যান্য টুলস",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )
                 HorizontalDivider()
                 listOf(
-                    Triple(MucpDestination.MEETINGS, "Meetings & Activity Calendar", "Notices, agendas, minutes, attendance"),
-                    Triple(MucpDestination.REPORTS, "Financial & Audit Reports", "12 reports • A4 PDF, Print & Excel CSV"),
-                    Triple(MucpDestination.ADMIN, "Admin, Permissions & Backup", "Approval rules, roles, audit log & JSON backup")
+                    Triple(MucpDestination.MEETINGS, "মিটিং ও কার্যক্রম ক্যালেন্ডার", "নোটিশ, আলোচ্যসূচি, উপস্থিতি ও সিদ্ধান্ত"),
+                    Triple(MucpDestination.REPORTS, "আর্থিক ও অডিট রিপোর্ট", "১৩টি রিপোর্ট • A4 PDF, প্রিন্ট ও Excel CSV"),
+                    Triple(MucpDestination.ADMIN, "অ্যাডমিন, পারমিশন ও ব্যাকআপ", "অনুমোদন নিয়ম, রোল, অডিট লগ ও JSON ব্যাকআপ")
                 ).forEach { (dest, title, subtitle) ->
                     ListItem(
                         headlineContent = { Text(title) },

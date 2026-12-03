@@ -15,15 +15,15 @@ inline fun <reified T : Enum<T>> safeEnumValueOf(raw: String?, default: T): T {
 }
 
 enum class ClubRole(val label: String, val isOfficer: Boolean, val isAdmin: Boolean) {
-    SUPER_ADMIN("Super Admin", true, true),
-    PRESIDENT("President", true, true),
-    GENERAL_SECRETARY("General Secretary", true, true),
-    LOCAL_FINANCE_SECRETARY("Local Finance Secretary", true, false),
-    EXPATRIATE_FINANCE_SECRETARY("Expatriate Finance Secretary", true, false),
-    EXPATRIATE_PRESIDENT("Expatriate President", true, false),
-    ACCOUNTANT("Accountant", true, false),
-    SUPERVISOR("Supervisor", true, false),
-    GENERAL_MEMBER("General Member", false, false);
+    SUPER_ADMIN("সুপার অ্যাডমিন", true, true),
+    PRESIDENT("সভাপতি", true, true),
+    GENERAL_SECRETARY("সাধারণ সম্পাদক", true, true),
+    LOCAL_FINANCE_SECRETARY("স্থানীয় অর্থ সম্পাদক", true, false),
+    EXPATRIATE_FINANCE_SECRETARY("প্রবাসী অর্থ সম্পাদক", true, false),
+    EXPATRIATE_PRESIDENT("প্রবাসী সভাপতি", true, false),
+    ACCOUNTANT("হিসাবরক্ষক", true, false),
+    SUPERVISOR("তত্ত্বাবধায়ক", true, false),
+    GENERAL_MEMBER("সাধারণ সদস্য", false, false);
 
     fun defaultPermissions(): List<String> = when (this) {
         SUPER_ADMIN -> ClubPermission.entries.map { it.key }
@@ -63,90 +63,90 @@ enum class ClubRole(val label: String, val isOfficer: Boolean, val isAdmin: Bool
 }
 
 enum class ClubPermission(val key: String, val label: String) {
-    VIEW_DASHBOARD("viewDashboard", "View Dashboard"),
-    VIEW_FINANCIALS("viewFinancials", "View Financial Information"),
-    ADD_INCOME("addIncome", "Add Income / Contributions / Donations"),
-    ADD_EXPENSE("addExpense", "Add Expense / Assistance"),
-    APPROVE_EXPENSE("approveExpense", "Approve / Reject Expenses"),
-    EDIT_RECORDS("editRecords", "Edit Records"),
-    DELETE_RECORDS("deleteRecords", "Delete Pending Records"),
-    MANAGE_MEMBERS("manageMembers", "Manage Members"),
-    VIEW_REPORTS("viewReports", "View Reports"),
-    EXPORT_REPORTS("exportReports", "Export & Print Reports"),
-    MANAGE_USERS("manageUsers", "Manage Users & Permissions"),
-    MANAGE_SETTINGS("manageSettings", "Manage Approval Rules & Backup")
+    VIEW_DASHBOARD("viewDashboard", "ড্যাশবোর্ড দেখা"),
+    VIEW_FINANCIALS("viewFinancials", "আর্থিক হিসাব দেখা"),
+    ADD_INCOME("addIncome", "আয় / চাঁদা / অনুদান যোগ করা"),
+    ADD_EXPENSE("addExpense", "ব্যয় / মানবিক সহায়তা যোগ করা"),
+    APPROVE_EXPENSE("approveExpense", "ব্যয় অনুমোদন / বাতিল করা"),
+    EDIT_RECORDS("editRecords", "রেকর্ড সম্পাদনা করা"),
+    DELETE_RECORDS("deleteRecords", "অপেক্ষমাণ রেকর্ড মুছে ফেলা"),
+    MANAGE_MEMBERS("manageMembers", "সদস্য যোগ ও সম্পাদনা"),
+    VIEW_REPORTS("viewReports", "রিপোর্ট দেখা"),
+    EXPORT_REPORTS("exportReports", "রিপোর্ট এক্সপোর্ট ও প্রিন্ট"),
+    MANAGE_USERS("manageUsers", "ইউজার ও পারমিশন পরিচালনা"),
+    MANAGE_SETTINGS("manageSettings", "অনুমোদন নিয়ম ও ব্যাকআপ")
 }
 
 enum class MembershipType(val label: String) {
-    LOCAL("Local Member"),
-    EXPATRIATE("Expatriate Member")
+    LOCAL("স্থানীয় সদস্য"),
+    EXPATRIATE("প্রবাসী সদস্য")
 }
 
 enum class MemberStatus(val label: String) {
-    ACTIVE("Active"),
-    INACTIVE("Inactive")
+    ACTIVE("সক্রিয়"),
+    INACTIVE("নিষ্ক্রিয়")
 }
 
 enum class AccountType(val label: String) {
-    CLUB_CASH("Club Cash"),
-    BANK_ACCOUNT("Bank Account"),
-    OTHER("Other Account")
+    CLUB_CASH("ক্লাব ক্যাশ"),
+    BANK_ACCOUNT("ব্যাংক হিসাব"),
+    OTHER("অন্যান্য হিসাব")
 }
 
 enum class ContributionType(val label: String) {
-    MONTHLY("Monthly"),
-    ANNUAL("Annual")
+    MONTHLY("মাসিক"),
+    ANNUAL("বার্ষিক")
 }
 
 enum class DonationCategory(val label: String) {
-    GENERAL("General Donation"),
-    HUMANITARIAN("Humanitarian Donation"),
-    MEDICAL("Medical Donation"),
-    EMERGENCY("Emergency Donation"),
-    OTHER("Other Donations")
+    GENERAL("সাধারণ অনুদান"),
+    HUMANITARIAN("মানবিক অনুদান"),
+    MEDICAL("চিকিৎসা অনুদান"),
+    EMERGENCY("জরুরি অনুদান"),
+    OTHER("অন্যান্য অনুদান")
 }
 
 enum class ExpenseCategory(val label: String) {
-    CLUB_RENT("Club Rent"),
-    ELECTRICITY("Electricity"),
-    ESSENTIAL_CLUB("Essential Club Expenses"),
-    HUMANITARIAN_ASSISTANCE("Humanitarian Assistance"),
-    MEDICAL_ASSISTANCE("Medical Assistance"),
-    EVENT("Event Expenses"),
-    FOOD("Food"),
-    TRANSPORTATION("Transportation"),
-    MAINTENANCE("Maintenance"),
-    OTHER("Other Expenses")
+    CLUB_RENT("ক্লাব ভাড়া"),
+    ELECTRICITY("বিদ্যুৎ বিল"),
+    ESSENTIAL_CLUB("ক্লাবের জরুরি খরচ"),
+    HUMANITARIAN_ASSISTANCE("মানবিক সহায়তা"),
+    MEDICAL_ASSISTANCE("চিকিৎসা সহায়তা"),
+    EVENT("অনুষ্ঠান খরচ"),
+    FOOD("খাবার খরচ"),
+    TRANSPORTATION("যাতায়াত খরচ"),
+    MAINTENANCE("রক্ষণাবেক্ষণ"),
+    OTHER("অন্যান্য খরচ")
 }
 
 enum class ExpenseStatus(val label: String) {
-    PENDING("Pending"),
-    PARTIALLY_APPROVED("Partially Approved"),
-    APPROVED("Approved"),
-    REJECTED("Rejected")
+    PENDING("অপেক্ষমাণ"),
+    PARTIALLY_APPROVED("আংশিক অনুমোদিত"),
+    APPROVED("অনুমোদিত"),
+    REJECTED("বাতিল")
 }
 
 enum class HumanitarianCategory(val label: String) {
-    MEDICAL("Medical Assistance"),
-    FINANCIAL("Financial Assistance"),
-    EMERGENCY("Emergency Assistance"),
-    POOR_FAMILIES("Support for Poor Families"),
-    OTHER("Other Humanitarian Assistance")
+    MEDICAL("চিকিৎসা সহায়তা"),
+    FINANCIAL("আর্থিক সহায়তা"),
+    EMERGENCY("জরুরি সহায়তা"),
+    POOR_FAMILIES("দরিদ্র পরিবার সহায়তা"),
+    OTHER("অন্যান্য মানবিক সহায়তা")
 }
 
 enum class HumanitarianStatus(val label: String) {
-    PENDING("Pending"),
-    APPROVED("Approved"),
-    DISBURSED("Disbursed"),
-    REJECTED("Rejected")
+    PENDING("অপেক্ষমাণ"),
+    APPROVED("অনুমোদিত"),
+    DISBURSED("বিতরণকৃত"),
+    REJECTED("বাতিল")
 }
 
 enum class PaymentMethodOption(val label: String) {
-    CASH("Cash"),
-    BANK_TRANSFER("Bank Transfer"),
-    MOBILE_BANKING("Mobile Banking (bKash/Nagad)"),
-    CHEQUE("Cheque"),
-    OTHER("Other")
+    CASH("নগদ (ক্যাশ)"),
+    BANK_TRANSFER("ব্যাংক ট্রান্সফার"),
+    MOBILE_BANKING("মোবাইল ব্যাংকিং (বিকাশ/নগদ)"),
+    CHEQUE("চেক"),
+    OTHER("অন্যান্য")
 }
 
 @Keep
@@ -175,7 +175,7 @@ data class ClubUser(
 data class ClubConfig(
     @DocumentId val id: String = "",
     val clubId: String = CLUB_ID,
-    val clubName: String = "Manikpur United Club & Probashi Sangha",
+    val clubName: String = "মানিকপুর ইউনাইটেড ক্লাব ও প্রবাসী সংঘ",
     val shortName: String = "MUCP",
     val currencySymbol: String = "৳",
     val standardRequiredApprovals: Long = 2L,
@@ -191,6 +191,18 @@ data class ClubConfig(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+enum class BloodGroupOption(val label: String) {
+    A_POS("A+"),
+    A_NEG("A-"),
+    B_POS("B+"),
+    B_NEG("B-"),
+    O_POS("O+"),
+    O_NEG("O-"),
+    AB_POS("AB+"),
+    AB_NEG("AB-"),
+    UNKNOWN("জানা নেই")
+}
+
 @Keep
 @IgnoreExtraProperties
 data class ClubMember(
@@ -200,9 +212,13 @@ data class ClubMember(
     val fullName: String = "",
     val membershipType: String = MembershipType.LOCAL.name,
     val status: String = MemberStatus.ACTIVE.name,
-    val village: String = "Manikpur",
-    val country: String = "Bangladesh",
+    val village: String = "মানিকপুর",
+    val country: String = "বাংলাদেশ",
     val joiningDate: String = "",
+    val bloodGroup: String = "",
+    val clubDesignation: String = "",
+    val occupation: String = "",
+    val fatherOrSpouseName: String = "",
     val photoAttachmentId: String? = null,
     val linkedUserUid: String? = null,
     val createdByUid: String = "",
@@ -221,6 +237,8 @@ data class MemberPrivateContact(
     val memberId: String = "",
     val phone: String = "",
     val whatsapp: String = "",
+    val emergencyContact: String = "",
+    val dateOfBirth: String = "",
     val address: String = "",
     val notes: String = "",
     val linkedUserUid: String? = null,

@@ -628,3 +628,66 @@ test("Contributions, Donations, Account Transfers, and Meetings enforce permissi
 
   await assertSucceeds(memberDb.collection("meetings").where("clubId", "==", CLUB_ID).get());
 });
+
+test("Extended member profile fields (bloodGroup, photoAttachmentId, designation, emergencyContact, dateOfBirth) obey rules", async () => {
+  await seedClubRolesAndConfig();
+  const presidentDb = testEnv
+    .authenticatedContext(PRESIDENT_UID, {
+      email: "president@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const memberDb = testEnv
+    .authenticatedContext(MEMBER_UID, {
+      email: "member@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const now = pastDate(5000);
+
+  await assertSucceeds(
+    presidentDb.collection("members").doc("mem_ext").set({
+      clubId: CLUB_ID,
+      memberCode: "MUCP-010",
+      fullName: "Kamal Uddin",
+      membershipType: "EXPATRIATE",
+      status: "ACTIVE",
+      village: "মানিকপুর",
+      country: "সৌদি আরব",
+      bloodGroup: "O+",
+      clubDesignation: "সাংগঠনিক সম্পাদক",
+      occupation: "ব্যবসা",
+      fatherOrSpouseName: "হাজী করিম উদ্দিন",
+      photoAttachmentId: "att_photo_1",
+      joiningDate: "2026-01-15",
+      createdByUid: PRESIDENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    presidentDb.collection("members").doc("mem_ext").collection("private").doc("contact").set({
+      clubId: CLUB_ID,
+      memberId: "mem_ext",
+      phone: "+8801711999999",
+      whatsapp: "+8801711999999",
+      emergencyContact: "+8801811888888",
+      dateOfBirth: "1992-05-10",
+      address: "মানিকপুর বাজার",
+      updatedAt: now,
+    })
+  );
+
+  // General member cannot create/edit members or read private contact
+  await assertFails(
+    memberDb.collection("members").doc("mem_ext").update({
+      bloodGroup: "A+",
+      updatedAt: pastDate(100),
+    })
+  );
+  await assertFails(
+    memberDb.collection("members").doc("mem_ext").collection("private").doc("contact").get()
+  );
+});
+
