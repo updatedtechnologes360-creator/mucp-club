@@ -1,0 +1,350 @@
+{
+  "entities": {
+    "ClubUser": {
+      "title": "ClubUser",
+      "description": "Authenticated application user account with club role and configurable permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "clubId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN",
+            "PRESIDENT",
+            "GENERAL_SECRETARY",
+            "LOCAL_FINANCE_SECRETARY",
+            "EXPATRIATE_FINANCE_SECRETARY",
+            "EXPATRIATE_PRESIDENT",
+            "ACCOUNTANT",
+            "SUPERVISOR",
+            "GENERAL_MEMBER"
+          ]
+        },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "array" },
+        "linkedMemberId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "clubId", "displayName", "email", "role", "active", "permissions", "createdAt", "updatedAt"]
+    },
+    "ClubConfig": {
+      "title": "ClubConfig",
+      "description": "Configurable financial approval rules and club settings.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "clubName": { "type": "string" },
+        "shortName": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "standardRequiredApprovals": { "type": "integer" },
+        "highValueThreshold": { "type": "number" },
+        "highValueRequiredApprovals": { "type": "integer" },
+        "requireReceiptForExpense": { "type": "boolean" },
+        "monthlyFeeDefault": { "type": "number" },
+        "annualFeeDefault": { "type": "number" },
+        "officialInviteLink": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "clubName", "shortName", "currencySymbol", "standardRequiredApprovals", "highValueThreshold", "highValueRequiredApprovals", "requireReceiptForExpense", "updatedByUid", "updatedAt"]
+    },
+    "ClubMember": {
+      "title": "ClubMember",
+      "description": "Club member directory profile (non-PII fields).",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "memberCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "membershipType": { "type": "string", "enum": ["LOCAL", "EXPATRIATE"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "village": { "type": "string" },
+        "country": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "photoAttachmentId": { "type": "string" },
+        "linkedUserUid": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "memberCode", "fullName", "membershipType", "status", "village", "country", "joiningDate", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "MemberPrivateContact": {
+      "title": "MemberPrivateContact",
+      "description": "Sensitive member PII (phone, WhatsApp, address, notes) isolated to officers or owner.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "memberId": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "linkedUserUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "memberId", "updatedAt"]
+    },
+    "ClubAccount": {
+      "title": "ClubAccount",
+      "description": "Cash, Bank, or Other financial account.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "name": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["CLUB_CASH", "BANK_ACCOUNT", "OTHER"] },
+        "bankName": { "type": "string" },
+        "accountNumberMasked": { "type": "string" },
+        "openingBalance": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "name", "accountType", "openingBalance", "currentBalance", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AccountTransfer": {
+      "title": "AccountTransfer",
+      "description": "Internal transfer between Club Cash and Bank accounts (excluded from income/expense).",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "fromAccountId": { "type": "string" },
+        "fromAccountName": { "type": "string" },
+        "toAccountId": { "type": "string" },
+        "toAccountName": { "type": "string" },
+        "amount": { "type": "number" },
+        "transferDate": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "fromAccountId", "fromAccountName", "toAccountId", "toAccountName", "amount", "transferDate", "createdByUid", "createdByName", "createdAt"]
+    },
+    "ContributionRecord": {
+      "title": "ContributionRecord",
+      "description": "Monthly or annual membership contribution payment.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "memberCode": { "type": "string" },
+        "contributionType": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
+        "periodKey": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentDate": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "accountId": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "attachmentId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "memberId", "memberName", "memberCode", "contributionType", "periodKey", "amount", "paymentDate", "paymentMethod", "accountId", "receiptNumber", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "DonationRecord": {
+      "title": "DonationRecord",
+      "description": "Donation record from a club member or external donor.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "donorName": { "type": "string" },
+        "memberId": { "type": "string" },
+        "amount": { "type": "number" },
+        "donationDate": { "type": "string" },
+        "purpose": { "type": "string" },
+        "category": { "type": "string", "enum": ["GENERAL", "HUMANITARIAN", "MEDICAL", "EMERGENCY", "OTHER"] },
+        "paymentMethod": { "type": "string" },
+        "accountId": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "attachmentId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "donorName", "amount", "donationDate", "purpose", "category", "paymentMethod", "accountId", "receiptNumber", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "IncomeEntry": {
+      "title": "IncomeEntry",
+      "description": "General club income entry (sponsorship, event revenue, other income).",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "amount": { "type": "number" },
+        "incomeDate": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "accountId": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "attachmentId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "title", "category", "sourceName", "amount", "incomeDate", "paymentMethod", "accountId", "receiptNumber", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Expense record with configurable multi-officer approval workflow.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "expenseCode": { "type": "string" },
+        "title": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["CLUB_RENT", "ELECTRICITY", "ESSENTIAL_CLUB", "HUMANITARIAN_ASSISTANCE", "MEDICAL_ASSISTANCE", "EVENT", "FOOD", "TRANSPORTATION", "MAINTENANCE", "OTHER"]
+        },
+        "amount": { "type": "number" },
+        "expenseDate": { "type": "string" },
+        "description": { "type": "string" },
+        "submittedByUid": { "type": "string" },
+        "submittedByName": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "accountId": { "type": "string" },
+        "attachmentId": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PARTIALLY_APPROVED", "APPROVED", "REJECTED"] },
+        "requiredApprovals": { "type": "integer" },
+        "approverUids": { "type": "array" },
+        "approvedByNames": { "type": "string" },
+        "approvalHistory": { "type": "array" },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "expenseCode", "title", "category", "amount", "expenseDate", "description", "submittedByUid", "submittedByName", "paymentMethod", "accountId", "status", "requiredApprovals", "approverUids", "approvalHistory", "createdAt", "updatedAt"]
+    },
+    "HumanitarianCase": {
+      "title": "HumanitarianCase",
+      "description": "Humanitarian assistance summary record.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "caseCode": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["MEDICAL", "FINANCIAL", "EMERGENCY", "POOR_FAMILIES", "OTHER"] },
+        "amount": { "type": "number" },
+        "assistanceDate": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "DISBURSED", "REJECTED"] },
+        "approvedBy": { "type": "string" },
+        "accountId": { "type": "string" },
+        "attachmentId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "caseCode", "title", "category", "amount", "assistanceDate", "description", "status", "accountId", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "BeneficiaryConfidential": {
+      "title": "BeneficiaryConfidential",
+      "description": "Confidential beneficiary details protected for authorized officers.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "caseId": { "type": "string" },
+        "beneficiaryName": { "type": "string" },
+        "beneficiaryAddress": { "type": "string" },
+        "contactNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "caseId", "beneficiaryName", "createdByUid", "updatedAt"]
+    },
+    "ClubMeeting": {
+      "title": "ClubMeeting",
+      "description": "Club meeting notice, agenda, minutes, attendees, and decisions.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "title": { "type": "string" },
+        "meetingDate": { "type": "string" },
+        "meetingTime": { "type": "string" },
+        "location": { "type": "string" },
+        "agenda": { "type": "string" },
+        "minutes": { "type": "string" },
+        "decisions": { "type": "string" },
+        "noticeText": { "type": "string" },
+        "attendeeNames": { "type": "array" },
+        "attendeeCount": { "type": "integer" },
+        "attachmentId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "title", "meetingDate", "meetingTime", "location", "agenda", "attendeeNames", "attendeeCount", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "AttachmentDocument": {
+      "title": "AttachmentDocument",
+      "description": "Compressed receipt, payment proof, member photo, or supporting document.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "base64Data": { "type": "string" },
+        "linkedType": { "type": "string" },
+        "linkedId": { "type": "string" },
+        "uploadedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "fileName", "mimeType", "sizeBytes", "base64Data", "linkedType", "linkedId", "uploadedByUid", "createdAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable activity and security audit trail.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "recordId": { "type": "string" },
+        "changesSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clubId", "actorUid", "actorName", "actorRole", "action", "entityType", "recordId", "changesSummary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/club_users/{uid}": { "schema": { "$ref": "#/entities/ClubUser" }, "description": "User accounts, roles, and configurable permissions." },
+    "/club_config/{configId}": { "schema": { "$ref": "#/entities/ClubConfig" }, "description": "Club settings and configurable approval rules." },
+    "/members/{memberId}": { "schema": { "$ref": "#/entities/ClubMember" }, "description": "Club member directory profiles." },
+    "/members/{memberId}/private/{docId}": { "schema": { "$ref": "#/entities/MemberPrivateContact" }, "description": "Restricted member PII." },
+    "/accounts/{accountId}": { "schema": { "$ref": "#/entities/ClubAccount" }, "description": "Club Cash, Bank, and Other accounts." },
+    "/account_transfers/{transferId}": { "schema": { "$ref": "#/entities/AccountTransfer" }, "description": "Internal transfers between accounts." },
+    "/contributions/{contributionId}": { "schema": { "$ref": "#/entities/ContributionRecord" }, "description": "Membership contributions." },
+    "/donations/{donationId}": { "schema": { "$ref": "#/entities/DonationRecord" }, "description": "Club donations." },
+    "/income_entries/{incomeId}": { "schema": { "$ref": "#/entities/IncomeEntry" }, "description": "Other club income entries." },
+    "/expenses/{expenseId}": { "schema": { "$ref": "#/entities/ExpenseRecord" }, "description": "Expenses with multi-officer approvals." },
+    "/humanitarian_cases/{caseId}": { "schema": { "$ref": "#/entities/HumanitarianCase" }, "description": "Humanitarian assistance records." },
+    "/humanitarian_cases/{caseId}/confidential/{docId}": { "schema": { "$ref": "#/entities/BeneficiaryConfidential" }, "description": "Confidential beneficiary details." },
+    "/meetings/{meetingId}": { "schema": { "$ref": "#/entities/ClubMeeting" }, "description": "Club meetings and activity calendar." },
+    "/attachments/{attachmentId}": { "schema": { "$ref": "#/entities/AttachmentDocument" }, "description": "Compressed receipts and supporting images." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLogEntry" }, "description": "Immutable activity audit log." }
+  }
+}

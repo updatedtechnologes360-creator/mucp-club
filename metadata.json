@@ -1,0 +1,6 @@
+{
+  "name": "MUCP Club",
+  "description": "Community club management and financial accounting app for Manikpur United Club & Probashi Sangha (MUCP).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

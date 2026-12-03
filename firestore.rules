@@ -1,0 +1,642 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isSignedIn() &&
+             request.auth.token.keys().hasAll(['email', 'email_verified']) &&
+             request.auth.token.email == 'mohammad.taleb.055@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/club_users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/club_users/$(request.auth.uid)).data;
+    }
+
+    function isActiveClubUser() {
+      return isBootstrappedSuperAdmin() || (userDocExists() && userDoc().active == true);
+    }
+
+    function isClubAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in ['SUPER_ADMIN', 'PRESIDENT', 'GENERAL_SECRETARY']
+      );
+    }
+
+    function isOfficer() {
+      return isBootstrappedSuperAdmin() || (
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().role in [
+          'SUPER_ADMIN',
+          'PRESIDENT',
+          'GENERAL_SECRETARY',
+          'LOCAL_FINANCE_SECRETARY',
+          'EXPATRIATE_FINANCE_SECRETARY',
+          'EXPATRIATE_PRESIDENT',
+          'ACCOUNTANT',
+          'SUPERVISOR'
+        ]
+      );
+    }
+
+    function hasPermission(perm) {
+      return isBootstrappedSuperAdmin() || (
+        userDocExists() &&
+        userDoc().active == true &&
+        (perm in userDoc().permissions)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidClubUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.clubId == 'mucp_main' &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.role in [
+               'SUPER_ADMIN', 'PRESIDENT', 'GENERAL_SECRETARY',
+               'LOCAL_FINANCE_SECRETARY', 'EXPATRIATE_FINANCE_SECRETARY',
+               'EXPATRIATE_PRESIDENT', 'ACCOUNTANT', 'SUPERVISOR', 'GENERAL_MEMBER'
+             ] &&
+             data.active is bool &&
+             data.permissions is list && data.permissions.size() <= 20 &&
+             (data.permissions.size() == 0 || data.permissions[0] is string) &&
+             (!('linkedMemberId' in data) || (data.linkedMemberId is string && data.linkedMemberId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClubConfig(data) {
+      return data.clubId == 'mucp_main' &&
+             data.clubName is string && data.clubName.size() >= 2 && data.clubName.size() <= 120 &&
+             data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 20 &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 10 &&
+             data.standardRequiredApprovals is int && data.standardRequiredApprovals >= 1 && data.standardRequiredApprovals <= 8 &&
+             data.highValueThreshold is number && data.highValueThreshold >= 0 && data.highValueThreshold <= 100000000 &&
+             data.highValueRequiredApprovals is int && data.highValueRequiredApprovals >= data.standardRequiredApprovals && data.highValueRequiredApprovals <= 8 &&
+             data.requireReceiptForExpense is bool &&
+             (!('monthlyFeeDefault' in data) || (data.monthlyFeeDefault is number && data.monthlyFeeDefault >= 0 && data.monthlyFeeDefault <= 1000000)) &&
+             (!('annualFeeDefault' in data) || (data.annualFeeDefault is number && data.annualFeeDefault >= 0 && data.annualFeeDefault <= 10000000)) &&
+             (!('officialInviteLink' in data) || (data.officialInviteLink is string && data.officialInviteLink.size() <= 300)) &&
+             (!('githubRepoUrl' in data) || (data.githubRepoUrl is string && data.githubRepoUrl.size() <= 300 && (data.githubRepoUrl == '' || data.githubRepoUrl.matches('^https://.*')))) &&
+             (!('githubApkDownloadUrl' in data) || (data.githubApkDownloadUrl is string && data.githubApkDownloadUrl.size() <= 300 && (data.githubApkDownloadUrl == '' || data.githubApkDownloadUrl.matches('^https://.*')))) &&
+             data.updatedByUid is string && data.updatedByUid.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return data.clubId == 'mucp_main' &&
+             data.memberCode is string && data.memberCode.size() >= 2 && data.memberCode.size() <= 32 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.membershipType in ['LOCAL', 'EXPATRIATE'] &&
+             data.status in ['ACTIVE', 'INACTIVE'] &&
+             data.village is string && data.village.size() <= 100 &&
+             data.country is string && data.country.size() <= 80 &&
+             data.joiningDate is string && data.joiningDate.size() >= 4 && data.joiningDate.size() <= 32 &&
+             (!('photoAttachmentId' in data) || (data.photoAttachmentId is string && data.photoAttachmentId.size() <= 128)) &&
+             (!('linkedUserUid' in data) || (data.linkedUserUid is string && data.linkedUserUid.size() <= 128)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemberPrivateContact(data) {
+      return data.clubId == 'mucp_main' &&
+             data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 40)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('linkedUserUid' in data) || (data.linkedUserUid is string && data.linkedUserUid.size() <= 128)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAccount(data) {
+      return data.clubId == 'mucp_main' &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.accountType in ['CLUB_CASH', 'BANK_ACCOUNT', 'OTHER'] &&
+             (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 100)) &&
+             (!('accountNumberMasked' in data) || (data.accountNumberMasked is string && data.accountNumberMasked.size() <= 40)) &&
+             data.openingBalance is number && data.openingBalance >= -100000000 && data.openingBalance <= 1000000000 &&
+             data.currentBalance is number && data.currentBalance >= -100000000 && data.currentBalance <= 1000000000 &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransfer(data) {
+      return data.clubId == 'mucp_main' &&
+             data.fromAccountId is string && data.fromAccountId.size() >= 1 && data.fromAccountId.size() <= 128 &&
+             data.fromAccountName is string && data.fromAccountName.size() >= 1 && data.fromAccountName.size() <= 80 &&
+             data.toAccountId is string && data.toAccountId.size() >= 1 && data.toAccountId.size() <= 128 &&
+             data.toAccountName is string && data.toAccountName.size() >= 1 && data.toAccountName.size() <= 80 &&
+             data.fromAccountId != data.toAccountId &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.transferDate is string && data.transferDate.size() >= 4 && data.transferDate.size() <= 32 &&
+             (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 64)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidContribution(data) {
+      return data.clubId == 'mucp_main' &&
+             data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 100 &&
+             data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 32 &&
+             data.contributionType in ['MONTHLY', 'ANNUAL'] &&
+             data.periodKey is string && data.periodKey.size() >= 4 && data.periodKey.size() <= 16 &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.paymentDate is string && data.paymentDate.size() >= 4 && data.paymentDate.size() <= 32 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 40 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDonation(data) {
+      return data.clubId == 'mucp_main' &&
+             data.donorName is string && data.donorName.size() >= 2 && data.donorName.size() <= 120 &&
+             (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 128)) &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.donationDate is string && data.donationDate.size() >= 4 && data.donationDate.size() <= 32 &&
+             data.purpose is string && data.purpose.size() >= 2 && data.purpose.size() <= 200 &&
+             data.category in ['GENERAL', 'HUMANITARIAN', 'MEDICAL', 'EMERGENCY', 'OTHER'] &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 40 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIncomeEntry(data) {
+      return data.clubId == 'mucp_main' &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+             data.sourceName is string && data.sourceName.size() >= 2 && data.sourceName.size() <= 120 &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.incomeDate is string && data.incomeDate.size() >= 4 && data.incomeDate.size() <= 32 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 40 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpense(data) {
+      return data.clubId == 'mucp_main' &&
+             data.expenseCode is string && data.expenseCode.size() >= 2 && data.expenseCode.size() <= 32 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.category in [
+               'CLUB_RENT', 'ELECTRICITY', 'ESSENTIAL_CLUB', 'HUMANITARIAN_ASSISTANCE',
+               'MEDICAL_ASSISTANCE', 'EVENT', 'FOOD', 'TRANSPORTATION', 'MAINTENANCE', 'OTHER'
+             ] &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.expenseDate is string && data.expenseDate.size() >= 4 && data.expenseDate.size() <= 32 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+             data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+             data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 100 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 40 &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.status in ['PENDING', 'PARTIALLY_APPROVED', 'APPROVED', 'REJECTED'] &&
+             data.requiredApprovals is int && data.requiredApprovals >= 1 && data.requiredApprovals <= 8 &&
+             data.approverUids is list && data.approverUids.size() <= 10 &&
+             (data.approverUids.size() == 0 || data.approverUids[0] is string) &&
+             (!('approvedByNames' in data) || (data.approvedByNames is string && data.approvedByNames.size() <= 300)) &&
+             data.approvalHistory is list && data.approvalHistory.size() <= 15 &&
+             (data.approvalHistory.size() == 0 || data.approvalHistory[0] is string) &&
+             (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHumanitarianCase(data) {
+      return data.clubId == 'mucp_main' &&
+             data.caseCode is string && data.caseCode.size() >= 2 && data.caseCode.size() <= 32 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.category in ['MEDICAL', 'FINANCIAL', 'EMERGENCY', 'POOR_FAMILIES', 'OTHER'] &&
+             data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+             data.assistanceDate is string && data.assistanceDate.size() >= 4 && data.assistanceDate.size() <= 32 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+             data.status in ['PENDING', 'APPROVED', 'DISBURSED', 'REJECTED'] &&
+             (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 200)) &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBeneficiaryConfidential(data) {
+      return data.clubId == 'mucp_main' &&
+             data.caseId is string && data.caseId.size() >= 1 && data.caseId.size() <= 128 &&
+             data.beneficiaryName is string && data.beneficiaryName.size() >= 2 && data.beneficiaryName.size() <= 120 &&
+             (!('beneficiaryAddress' in data) || (data.beneficiaryAddress is string && data.beneficiaryAddress.size() <= 300)) &&
+             (!('contactNumber' in data) || (data.contactNumber is string && data.contactNumber.size() <= 40)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeeting(data) {
+      return data.clubId == 'mucp_main' &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.meetingDate is string && data.meetingDate.size() >= 4 && data.meetingDate.size() <= 32 &&
+             data.meetingTime is string && data.meetingTime.size() >= 2 && data.meetingTime.size() <= 32 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 160 &&
+             data.agenda is string && data.agenda.size() <= 2000 &&
+             (!('minutes' in data) || (data.minutes is string && data.minutes.size() <= 4000)) &&
+             (!('decisions' in data) || (data.decisions is string && data.decisions.size() <= 2000)) &&
+             (!('noticeText' in data) || (data.noticeText is string && data.noticeText.size() <= 1000)) &&
+             data.attendeeNames is list && data.attendeeNames.size() <= 150 &&
+             (data.attendeeNames.size() == 0 || data.attendeeNames[0] is string) &&
+             data.attendeeCount is int && data.attendeeCount >= 0 && data.attendeeCount <= 500 &&
+             (!('attachmentId' in data) || (data.attachmentId is string && data.attachmentId.size() <= 128)) &&
+             data.createdByUid is string && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAttachment(data) {
+      return data.clubId == 'mucp_main' &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+             data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] &&
+             data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 262144 &&
+             data.base64Data is string && data.base64Data.size() >= 1 && data.base64Data.size() <= 360000 &&
+             data.linkedType is string && data.linkedType.size() >= 2 && data.linkedType.size() <= 40 &&
+             data.linkedId is string && data.linkedId.size() >= 1 && data.linkedId.size() <= 128 &&
+             data.uploadedByUid is string && data.uploadedByUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.clubId == 'mucp_main' &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+             data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 40 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 60 &&
+             data.recordId is string && data.recordId.size() >= 1 && data.recordId.size() <= 128 &&
+             data.changesSummary is string && data.changesSummary.size() >= 2 && data.changesSummary.size() <= 600 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /club_users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || hasPermission('manageUsers') || isClubAdmin());
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (
+        resource.data.uid == request.auth.uid || isClubAdmin() || hasPermission('manageUsers')
+      );
+
+      // Self-registration: non-bootstrapped users can ONLY register as GENERAL_MEMBER with safe default permissions
+      allow create: if isSignedIn() && isValidId(uid) && request.auth.uid == uid &&
+                       isValidClubUser(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'clubId', 'displayName', 'email', 'role', 'active', 'permissions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'clubId', 'displayName', 'email', 'photoUrl', 'role', 'active', 'permissions', 'linkedMemberId', 'createdAt', 'updatedAt']) &&
+                       (
+                         (isBootstrappedSuperAdmin() && incoming().role == 'SUPER_ADMIN' && incoming().active == true) ||
+                         (incoming().role == 'GENERAL_MEMBER' && incoming().active == true && incoming().permissions.hasOnly(['viewDashboard']))
+                       );
+
+      allow update: if isSignedIn() && isValidId(uid) && isValidClubUser(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (hasPermission('manageUsers') || isClubAdmin()) ||
+                         (
+                           request.auth.uid == uid &&
+                           incoming().role == existing().role &&
+                           incoming().active == existing().active &&
+                           incoming().permissions == existing().permissions &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /club_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create, update: if isSignedIn() && isValidId(configId) && isClubAdmin() &&
+                               isValidClubConfig(incoming()) &&
+                               incoming().updatedByUid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /members/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create: if isSignedIn() && isValidId(memberId) && hasPermission('manageMembers') &&
+                       isValidMember(incoming()) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['clubId', 'memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'photoAttachmentId', 'linkedUserUid', 'createdByUid', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(memberId) && hasPermission('manageMembers') &&
+                       isValidMember(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberCode', 'fullName', 'membershipType', 'status', 'village', 'country', 'joiningDate', 'photoAttachmentId', 'linkedUserUid', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(memberId) && hasPermission('deleteRecords') && hasPermission('manageMembers');
+
+      // Split Collection PII: private phone, WhatsApp, address, notes
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(memberId) && isValidId(docId) && (
+          isOfficer() ||
+          (exists(/databases/$(database)/documents/members/$(memberId)/private/$(docId)) && existing().linkedUserUid == request.auth.uid)
+        );
+        allow list: if false;
+        allow create, update: if isSignedIn() && isValidId(memberId) && isValidId(docId) &&
+                                 hasPermission('manageMembers') &&
+                                 isValidMemberPrivateContact(incoming()) &&
+                                 incoming().memberId == memberId;
+        allow delete: if isSignedIn() && isValidId(memberId) && isValidId(docId) && hasPermission('deleteRecords');
+      }
+    }
+
+    match /accounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create: if isSignedIn() && isValidId(accountId) &&
+                       (isClubAdmin() || hasPermission('addIncome') || hasPermission('manageSettings')) &&
+                       isValidAccount(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(accountId) &&
+                       (isOfficer() || hasPermission('addIncome') || hasPermission('approveExpense')) &&
+                       isValidAccount(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /account_transfers/{transferId} {
+      allow get: if isSignedIn() && isValidId(transferId) && hasPermission('viewFinancials');
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && hasPermission('viewFinancials');
+      allow create: if isSignedIn() && isValidId(transferId) &&
+                       (hasPermission('addIncome') || hasPermission('addExpense') || isOfficer()) &&
+                       isValidTransfer(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /contributions/{contributionId} {
+      allow get: if isSignedIn() && isValidId(contributionId) && (hasPermission('viewFinancials') || existing().createdByUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (
+        hasPermission('viewFinancials') || resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(contributionId) &&
+                       hasPermission('addIncome') &&
+                       isValidContribution(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(contributionId) &&
+                       hasPermission('editRecords') &&
+                       isValidContribution(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(contributionId) && hasPermission('deleteRecords');
+    }
+
+    match /donations/{donationId} {
+      allow get: if isSignedIn() && isValidId(donationId) && (hasPermission('viewFinancials') || existing().createdByUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (
+        hasPermission('viewFinancials') || resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(donationId) &&
+                       (hasPermission('addIncome') || hasPermission('addDonation')) &&
+                       isValidDonation(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(donationId) &&
+                       hasPermission('editRecords') &&
+                       isValidDonation(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(donationId) && hasPermission('deleteRecords');
+    }
+
+    match /income_entries/{incomeId} {
+      allow get: if isSignedIn() && isValidId(incomeId) && hasPermission('viewFinancials');
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && hasPermission('viewFinancials');
+      allow create: if isSignedIn() && isValidId(incomeId) &&
+                       hasPermission('addIncome') &&
+                       isValidIncomeEntry(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(incomeId) &&
+                       hasPermission('editRecords') &&
+                       isValidIncomeEntry(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(incomeId) && hasPermission('deleteRecords');
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && (
+        hasPermission('viewFinancials') || existing().submittedByUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (
+        hasPermission('viewFinancials') || resource.data.submittedByUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(expenseId) &&
+                       hasPermission('addExpense') &&
+                       isValidExpense(incoming()) &&
+                       incoming().submittedByUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().approverUids.size() == 0 &&
+                       incoming().approvalHistory.size() == 0 &&
+                       (
+                         !exists(/databases/$(database)/documents/club_config/main) ||
+                         (
+                           incoming().amount >= get(/databases/$(database)/documents/club_config/main).data.highValueThreshold &&
+                           incoming().requiredApprovals >= get(/databases/$(database)/documents/club_config/main).data.highValueRequiredApprovals
+                         ) ||
+                         (
+                           incoming().amount < get(/databases/$(database)/documents/club_config/main).data.highValueThreshold &&
+                           incoming().requiredApprovals >= get(/databases/$(database)/documents/club_config/main).data.standardRequiredApprovals
+                         )
+                       );
+
+      allow update: if isSignedIn() && isValidId(expenseId) && isValidExpense(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().expenseCode == existing().expenseCode &&
+                       incoming().submittedByUid == existing().submittedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().requiredApprovals == existing().requiredApprovals &&
+                       existing().status in ['PENDING', 'PARTIALLY_APPROVED'] && (
+                         (
+                           hasPermission('approveExpense') && (
+                             // Action 1: Multi-officer approval step (cannot approve twice; cannot bypass requiredApprovals)
+                             (
+                               !(request.auth.uid in existing().approverUids) &&
+                               (request.auth.uid in incoming().approverUids) &&
+                               incoming().approverUids.hasAll(existing().approverUids) &&
+                               incoming().approverUids.size() == existing().approverUids.size() + 1 &&
+                               incoming().approvalHistory.hasAll(existing().approvalHistory) &&
+                               incoming().approvalHistory.size() == existing().approvalHistory.size() + 1 &&
+                               (
+                                 (incoming().approverUids.size() >= existing().requiredApprovals && incoming().status == 'APPROVED') ||
+                                 (incoming().approverUids.size() < existing().requiredApprovals && incoming().status == 'PARTIALLY_APPROVED')
+                               ) &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['approverUids', 'approvedByNames', 'approvalHistory', 'status', 'updatedAt'])
+                             ) ||
+                             // Action 2: Officer rejection with mandatory reason
+                             (
+                               incoming().status == 'REJECTED' &&
+                               ('rejectionReason' in incoming()) &&
+                               incoming().rejectionReason is string &&
+                               incoming().rejectionReason.size() >= 3 &&
+                               incoming().approvalHistory.hasAll(existing().approvalHistory) &&
+                               incoming().approvalHistory.size() == existing().approvalHistory.size() + 1 &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'approvalHistory', 'updatedAt'])
+                             )
+                           )
+                         ) ||
+                         // Action 3: Edit details while still PENDING
+                         (
+                           existing().status == 'PENDING' &&
+                           (existing().submittedByUid == request.auth.uid || hasPermission('editRecords')) &&
+                           incoming().status == 'PENDING' &&
+                           incoming().approverUids == existing().approverUids &&
+                           incoming().approvalHistory == existing().approvalHistory &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'expenseDate', 'description', 'paymentMethod', 'accountId', 'attachmentId', 'notes', 'updatedAt'])
+                         )
+                       );
+
+      // Protect approved/historical financial records from accidental deletion
+      allow delete: if isSignedIn() && isValidId(expenseId) &&
+                       hasPermission('deleteRecords') &&
+                       existing().status == 'PENDING';
+    }
+
+    match /humanitarian_cases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create: if isSignedIn() && isValidId(caseId) &&
+                       (hasPermission('addExpense') || isOfficer()) &&
+                       isValidHumanitarianCase(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(caseId) &&
+                       (hasPermission('approveExpense') || hasPermission('editRecords')) &&
+                       isValidHumanitarianCase(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().caseCode == existing().caseCode &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(caseId) &&
+                       hasPermission('deleteRecords') &&
+                       existing().status == 'PENDING';
+
+      // Confidential beneficiary PII strictly isolated to authorized officers or case creator
+      match /confidential/{docId} {
+        allow get: if isSignedIn() && isValidId(caseId) && isValidId(docId) && (
+          isOfficer() ||
+          (exists(/databases/$(database)/documents/humanitarian_cases/$(caseId)/confidential/$(docId)) && existing().createdByUid == request.auth.uid)
+        );
+        allow list: if false;
+        allow create, update: if isSignedIn() && isValidId(caseId) && isValidId(docId) &&
+                                 (hasPermission('addExpense') || isOfficer()) &&
+                                 isValidBeneficiaryConfidential(incoming()) &&
+                                 incoming().caseId == caseId;
+        allow delete: if isSignedIn() && isValidId(caseId) && isValidId(docId) && hasPermission('deleteRecords');
+      }
+    }
+
+    match /meetings/{meetingId} {
+      allow get: if isSignedIn() && isValidId(meetingId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create: if isSignedIn() && isValidId(meetingId) &&
+                       (isOfficer() || hasPermission('manageMembers')) &&
+                       isValidMeeting(incoming()) &&
+                       incoming().createdByUid == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(meetingId) &&
+                       (isOfficer() || hasPermission('editRecords')) &&
+                       isValidMeeting(incoming()) &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(meetingId) && hasPermission('deleteRecords');
+    }
+
+    match /attachments/{attachmentId} {
+      allow get: if isSignedIn() && isValidId(attachmentId) && isActiveClubUser();
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && isActiveClubUser();
+      allow create: if isSignedIn() && isValidId(attachmentId) &&
+                       isActiveClubUser() &&
+                       isValidAttachment(incoming()) &&
+                       incoming().uploadedByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(attachmentId) &&
+                       (existing().uploadedByUid == request.auth.uid || hasPermission('deleteRecords'));
+    }
+
+    // Immutable append-only audit logs
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (hasPermission('viewFinancials') || isOfficer());
+      allow list: if isSignedIn() && resource.data.clubId == 'mucp_main' && (hasPermission('viewFinancials') || isOfficer());
+      allow create: if isSignedIn() && isValidId(logId) &&
+                       isActiveClubUser() &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
